@@ -1,4 +1,4 @@
-import { corsHeaders, jsonResponse, requireAuthUser } from '../_shared/supabase.ts';
+import { corsHeaders, jsonResponse, requireAuthUser, signFotoUrlMap } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -59,11 +59,23 @@ Deno.serve(async (req) => {
 
       const { data: rows } = await admin
         .from('cbt_peserta')
-        .select('id, status, cara_berakhir, mulai_pada, selesai_pada, skor_total, skor_bagian, lulus, pengguna(login_id, nama)')
+        .select('id, status, cara_berakhir, mulai_pada, selesai_pada, skor_total, skor_bagian, lulus, pengguna(login_id, nama, foto_path)')
         .eq('ujian_id', ujianId)
         .order('dibuat_pada');
 
-      return jsonResponse({ ujian, rows: rows ?? [] });
+      const fotoMap = await signFotoUrlMap(
+        admin,
+        (rows ?? []).map((r) => (r.pengguna as unknown as { foto_path?: string | null } | null)?.foto_path),
+      );
+      const mapped = (rows ?? []).map((r) => {
+        const pg = r.pengguna as unknown as { login_id: string; nama: string; foto_path?: string | null } | null;
+        return {
+          ...r,
+          pengguna: pg ? { login_id: pg.login_id, nama: pg.nama, foto_url: pg.foto_path ? (fotoMap.get(pg.foto_path) ?? null) : null } : null,
+        };
+      });
+
+      return jsonResponse({ ujian, rows: mapped });
     }
 
     if (action === 'per_siswa') {

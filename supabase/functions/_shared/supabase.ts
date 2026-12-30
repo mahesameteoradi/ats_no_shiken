@@ -106,3 +106,17 @@ export async function requireAuthUser(req: Request) {
 
   return { admin, authUser: userRes.user, pengguna: { ...pengguna, foto_url: fotoUrl } };
 }
+
+export async function signFotoUrlMap(
+  admin: ReturnType<typeof getAdminClient>,
+  paths: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const unique = Array.from(new Set(paths.filter((p): p is string => Boolean(p))));
+  const map = new Map<string, string>();
+  if (unique.length === 0) return map;
+  const { data } = await admin.storage.from('cbt-media').createSignedUrls(unique, 3600);
+  for (const item of data ?? []) {
+    if (item.path && item.signedUrl) map.set(item.path, item.signedUrl);
+  }
+  return map;
+}

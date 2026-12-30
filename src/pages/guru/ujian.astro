@@ -214,7 +214,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 <script>
   import { callFunction } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
-  import { formatWita, hideAlert, showAlert } from '@/scripts/ui-utils';
+  import { createAvatarNode, formatWita, hideAlert, showAlert } from '@/scripts/ui-utils';
 
   const BAGIAN_MAP = {
     JFT: [
@@ -231,7 +231,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   } as const;
 
   interface KelasRow { id: string; nama: string; }
-  interface SiswaRow { id: string; login_id: string; nama: string; kelas_id: string | null; }
+  interface SiswaRow { id: string; login_id: string; nama: string; kelas_id: string | null; foto_url?: string | null; }
   interface SoalRow { id: string; jenis: 'JFT' | 'JLPT'; level: string | null; bagian: string; teks_soal: string; is_contoh: boolean; }
   interface SelectedSoal { soal_id: string; teks_soal: string; bagian: string; nilai: number; }
   interface UjianRow {
@@ -359,10 +359,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         cb.style.height = '20px';
         cb.checked = checkedIds ? checkedIds.has(s.id) : true;
 
+        const avatar = createAvatarNode(s.nama, s.foto_url, 28);
         const span = document.createElement('span');
         span.textContent = `${s.nama} (${s.login_id})`;
 
-        lbl.append(cb, span);
+        lbl.append(cb, avatar, span);
         pesertaListEl.appendChild(lbl);
       }
     }

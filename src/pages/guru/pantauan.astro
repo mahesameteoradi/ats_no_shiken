@@ -86,7 +86,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   import { callFunction } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
   import { formatCountdown } from '@/scripts/exam-client';
-  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+  import { createAvatarNode, hideAlert, showAlert } from '@/scripts/ui-utils';
 
   interface UjianOpt { id: string; judul: string; level: string | null; }
   interface PesertaRow {
@@ -97,7 +97,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     sisa_detik_terkunci: number | null;
     jumlah_terjawab: number;
     total_soal: number;
-    pengguna: { login_id: string; nama: string } | null;
+    pengguna: { login_id: string; nama: string; foto_url?: string | null } | null;
   }
 
   const user = await requirePageAuth(['guru', 'admin']);
@@ -173,7 +173,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         tdId.textContent = p.pengguna?.login_id ?? '-';
 
         const tdNama = document.createElement('td');
-        tdNama.textContent = p.pengguna?.nama ?? '-';
+        const namaWrap = document.createElement('div');
+        namaWrap.className = 'row';
+        namaWrap.append(createAvatarNode(p.pengguna?.nama ?? '-', p.pengguna?.foto_url, 30));
+        const namaSpan = document.createElement('span');
+        namaSpan.textContent = p.pengguna?.nama ?? '-';
+        namaWrap.appendChild(namaSpan);
+        tdNama.appendChild(namaWrap);
 
         const tdStatus = document.createElement('td');
         const badge = document.createElement('span');

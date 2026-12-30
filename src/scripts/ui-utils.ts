@@ -1,3 +1,21 @@
+export function createAvatarNode(nama: string, fotoUrl?: string | null, sizePx = 34): HTMLElement {
+  if (fotoUrl) {
+    const img = document.createElement('img');
+    img.src = fotoUrl;
+    img.alt = `Foto ${nama}`;
+    img.className = 'avatar-circle';
+    img.style.width = `${sizePx}px`;
+    img.style.height = `${sizePx}px`;
+    return img;
+  }
+  const span = document.createElement('span');
+  span.className = 'avatar-circle';
+  span.style.width = `${sizePx}px`;
+  span.style.height = `${sizePx}px`;
+  span.textContent = (nama?.trim().charAt(0) || '?').toUpperCase();
+  return span;
+}
+
 export function formatWita(iso: string | null | undefined): string {
   if (!iso) return '-';
   try {

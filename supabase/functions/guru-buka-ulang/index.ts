@@ -1,4 +1,4 @@
-import { corsHeaders, jsonResponse, requireAuthUser } from '../_shared/supabase.ts';
+import { corsHeaders, jsonResponse, requireAuthUser, signFotoUrlMap } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -36,11 +36,16 @@ Deno.serve(async (req) => {
       const [{ data: pesertaRows }, { count: totalSoal }] = await Promise.all([
         admin
           .from('cbt_peserta')
-          .select('id, siswa_id, status, cara_berakhir, mulai_pada, batas_waktu, sisa_detik_terkunci, selesai_pada, skor_total, lulus, pengguna(login_id, nama)')
+          .select('id, siswa_id, status, cara_berakhir, mulai_pada, batas_waktu, sisa_detik_terkunci, selesai_pada, skor_total, lulus, pengguna(login_id, nama, foto_path)')
           .eq('ujian_id', ujianId)
           .order('dibuat_pada'),
         admin.from('cbt_ujian_soal').select('id', { count: 'exact', head: true }).eq('ujian_id', ujianId),
       ]);
+
+      const fotoMap = await signFotoUrlMap(
+        admin,
+        (pesertaRows ?? []).map((p) => (p.pengguna as unknown as { foto_path?: string | null } | null)?.foto_path),
+      );
 
       const pesertaIds = (pesertaRows ?? []).map((p) => p.id);
       const answeredCount = new Map<string, number>();
@@ -55,11 +60,15 @@ Deno.serve(async (req) => {
         }
       }
 
-      const peserta = (pesertaRows ?? []).map((p) => ({
-        ...p,
-        jumlah_terjawab: answeredCount.get(p.id) ?? 0,
-        total_soal: totalSoal ?? 0,
-      }));
+      const peserta = (pesertaRows ?? []).map((p) => {
+        const pg = p.pengguna as unknown as { login_id: string; nama: string; foto_path?: string | null } | null;
+        return {
+          ...p,
+          pengguna: pg ? { login_id: pg.login_id, nama: pg.nama, foto_url: pg.foto_path ? (fotoMap.get(pg.foto_path) ?? null) : null } : null,
+          jumlah_terjawab: answeredCount.get(p.id) ?? 0,
+          total_soal: totalSoal ?? 0,
+        };
+      });
 
       return jsonResponse({ ujian, peserta, server_now: new Date().toISOString() });
     }

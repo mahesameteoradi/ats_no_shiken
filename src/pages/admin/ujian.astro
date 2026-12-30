@@ -65,7 +65,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   import { callFunction } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
   import { formatCountdown } from '@/scripts/exam-client';
-  import { hideAlert, showAlert, uiPrompt } from '@/scripts/ui-utils';
+  import { createAvatarNode, hideAlert, showAlert, uiPrompt } from '@/scripts/ui-utils';
 
   interface UjianRow {
     id: string;
@@ -78,7 +78,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   interface LockedRow {
     id: string;
     sisa_detik_terkunci: number | null;
-    pengguna: { login_id: string; nama: string } | null;
+    pengguna: { login_id: string; nama: string; foto_url?: string | null } | null;
     cbt_ujian: { judul: string; jenis: string; level: string | null } | null;
   }
 
@@ -107,7 +107,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         for (const l of locked) {
           const tr = document.createElement('tr');
           const tdS = document.createElement('td');
-          tdS.textContent = `${l.pengguna?.nama ?? '-'} (${l.pengguna?.login_id ?? '-'})`;
+          const sWrap = document.createElement('div');
+          sWrap.className = 'row';
+          sWrap.append(createAvatarNode(l.pengguna?.nama ?? '-', l.pengguna?.foto_url, 30));
+          const sSpan = document.createElement('span');
+          sSpan.textContent = `${l.pengguna?.nama ?? '-'} (${l.pengguna?.login_id ?? '-'})`;
+          sWrap.appendChild(sSpan);
+          tdS.appendChild(sWrap);
           const tdU = document.createElement('td');
           tdU.textContent = l.cbt_ujian?.judul ?? '-';
           const tdW = document.createElement('td');

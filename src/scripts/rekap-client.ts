@@ -1,5 +1,5 @@
 import { callFunction } from './api';
-import { downloadCsv, formatWita, hideAlert, showAlert } from './ui-utils';
+import { createAvatarNode, downloadCsv, formatWita, hideAlert, showAlert } from './ui-utils';
 
 interface UjianOpt { id: string; judul: string; jenis: string; level: string | null; }
 interface SiswaOpt { id: string; login_id: string; nama: string; }
@@ -11,7 +11,7 @@ interface RekapPerUjianRow {
   skor_total: number | null;
   skor_bagian: Record<string, number> | null;
   lulus: boolean | null;
-  pengguna: { login_id: string; nama: string } | null;
+  pengguna: { login_id: string; nama: string; foto_url?: string | null } | null;
 }
 
 interface RekapPerSiswaRow {
@@ -133,11 +133,21 @@ export function initRekapPage() {
         ];
         csvRows.push(vals);
         const tr = document.createElement('tr');
-        for (const v of vals) {
+        vals.forEach((v, idx) => {
           const td = document.createElement('td');
-          td.textContent = String(v);
+          if (idx === 1) {
+            const w = document.createElement('div');
+            w.className = 'row';
+            w.append(createAvatarNode(r.pengguna?.nama ?? '-', r.pengguna?.foto_url, 28));
+            const sp = document.createElement('span');
+            sp.textContent = String(v);
+            w.appendChild(sp);
+            td.appendChild(w);
+          } else {
+            td.textContent = String(v);
+          }
           tr.appendChild(td);
-        }
+        });
         tbody.appendChild(tr);
       }
 

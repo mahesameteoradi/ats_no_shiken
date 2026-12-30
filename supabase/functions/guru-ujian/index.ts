@@ -1,4 +1,4 @@
-import { corsHeaders, jsonResponse, requireAuthUser } from '../_shared/supabase.ts';
+import { corsHeaders, jsonResponse, requireAuthUser, signFotoUrlMap } from '../_shared/supabase.ts';
 
 function randomToken(len = 6): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -39,16 +39,23 @@ Deno.serve(async (req) => {
       const { data: kelasList } = await kelasQ;
       const kelasIds = (kelasList ?? []).map((k) => k.id);
 
-      let siswaList: Array<{ id: string; login_id: string; nama: string; kelas_id: string | null }> = [];
+      let siswaList: Array<{ id: string; login_id: string; nama: string; kelas_id: string | null; foto_url: string | null }> = [];
       if (kelasIds.length > 0) {
         const { data: sData } = await admin
           .from('pengguna')
-          .select('id, login_id, nama, kelas_id')
+          .select('id, login_id, nama, kelas_id, foto_path')
           .eq('peran', 'siswa')
           .eq('aktif', true)
           .in('kelas_id', kelasIds)
           .order('nama');
-        siswaList = sData ?? [];
+        const fotoMap = await signFotoUrlMap(admin, (sData ?? []).map((s) => s.foto_path));
+        siswaList = (sData ?? []).map((s) => ({
+          id: s.id,
+          login_id: s.login_id,
+          nama: s.nama,
+          kelas_id: s.kelas_id,
+          foto_url: s.foto_path ? (fotoMap.get(s.foto_path) ?? null) : null,
+        }));
       }
 
       let ujianQ = admin

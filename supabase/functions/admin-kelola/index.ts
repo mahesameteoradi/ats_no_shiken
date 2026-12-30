@@ -6,6 +6,7 @@ import {
   isValidPin,
   jsonResponse,
   requireAuthUser,
+  signFotoUrlMap,
 } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
@@ -35,7 +36,7 @@ Deno.serve(async (req) => {
         admin.from('kelas').select('id, nama, keterangan, guru_id, aktif, dibuat_pada').order('nama'),
         admin
           .from('pengguna')
-          .select('id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, terkunci_hingga, dibuat_pada')
+          .select('id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, terkunci_hingga, dibuat_pada, foto_path')
           .order('dibuat_pada', { ascending: false }),
         admin
           .from('cbt_log')
@@ -44,9 +45,16 @@ Deno.serve(async (req) => {
           .limit(100),
       ]);
 
+      const akunRows = akunRes.data ?? [];
+      const fotoMap = await signFotoUrlMap(admin, akunRows.map((a) => a.foto_path));
+      const akun = akunRows.map((a) => ({
+        ...a,
+        foto_url: a.foto_path ? (fotoMap.get(a.foto_path) ?? null) : null,
+      }));
+
       return jsonResponse({
         kelas: kelasRes.data ?? [],
-        akun: akunRes.data ?? [],
+        akun,
         logs: logRes.data ?? [],
       });
     }

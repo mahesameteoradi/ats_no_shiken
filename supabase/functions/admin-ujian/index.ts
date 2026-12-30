@@ -1,4 +1,4 @@
-import { corsHeaders, jsonResponse, requireAuthUser } from '../_shared/supabase.ts';
+import { corsHeaders, jsonResponse, requireAuthUser, signFotoUrlMap } from '../_shared/supabase.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -30,12 +30,24 @@ Deno.serve(async (req) => {
           .order('dibuat_pada', { ascending: false }),
         admin
           .from('cbt_peserta')
-          .select('id, ujian_id, sisa_detik_terkunci, pengguna(login_id, nama), cbt_ujian(judul, jenis, level)')
+          .select('id, ujian_id, sisa_detik_terkunci, pengguna(login_id, nama, foto_path), cbt_ujian(judul, jenis, level)')
           .eq('status', 'terkunci')
           .order('dibuat_pada', { ascending: false }),
       ]);
 
-      return jsonResponse({ ujian: ujian ?? [], terkunci: terkunci ?? [] });
+      const fotoMap = await signFotoUrlMap(
+        admin,
+        (terkunci ?? []).map((t) => (t.pengguna as unknown as { foto_path?: string | null } | null)?.foto_path),
+      );
+      const terkunciWithFoto = (terkunci ?? []).map((t) => {
+        const pg = t.pengguna as unknown as { login_id: string; nama: string; foto_path?: string | null } | null;
+        return {
+          ...t,
+          pengguna: pg ? { login_id: pg.login_id, nama: pg.nama, foto_url: pg.foto_path ? (fotoMap.get(pg.foto_path) ?? null) : null } : null,
+        };
+      });
+
+      return jsonResponse({ ujian: ujian ?? [], terkunci: terkunciWithFoto });
     }
 
     if (action === 'toggle_aturan') {

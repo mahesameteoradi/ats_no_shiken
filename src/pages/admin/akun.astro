@@ -147,7 +147,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 <script>
   import { callFunction } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
-  import { downloadCsv, hideAlert, showAlert, uiAlert } from '@/scripts/ui-utils';
+  import { createAvatarNode, downloadCsv, hideAlert, showAlert, uiAlert } from '@/scripts/ui-utils';
 
   interface KelasRow { id: string; nama: string; }
   interface AkunRow {
@@ -158,6 +158,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     kelas_id: string | null;
     aktif: boolean;
     wajib_ganti_pin: boolean;
+    foto_url?: string | null;
   }
 
   const user = await requirePageAuth(['admin']);
@@ -214,13 +215,17 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         card.className = 'grid-card';
 
         const top = document.createElement('div');
+        top.className = 'row';
+        const avatar = createAvatarNode(a.nama, a.foto_url, 38);
+        const textWrap = document.createElement('div');
         const title = document.createElement('div');
         title.style.fontWeight = '700';
         title.textContent = a.nama;
         const sub = document.createElement('div');
         sub.className = 'muted';
         sub.textContent = `ID: ${a.login_id}`;
-        top.append(title, sub);
+        textWrap.append(title, sub);
+        top.append(avatar, textWrap);
 
         const meta = document.createElement('div');
         meta.className = 'grid-card-meta';
