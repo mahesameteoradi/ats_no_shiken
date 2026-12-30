@@ -40,6 +40,24 @@ export function saveSession(session: StoredSession): void {
 
 export function clearSession(): void {
   localStorage.removeItem(SESSION_KEY);
+  sessionStorage.clear();
+}
+
+export function readCache<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(`ats_cache_${key}`);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCache(key: string, data: unknown): void {
+  try {
+    sessionStorage.setItem(`ats_cache_${key}`, JSON.stringify(data));
+  } catch {
+    // Abaikan jika kuota penuh
+  }
 }
 
 export async function callFunction<T = Record<string, unknown>>(

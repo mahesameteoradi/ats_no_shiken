@@ -837,6 +837,60 @@ th {
   }
 }
 
+/* Dinamis & Responsif Builder Soal di HP */
+.opsi-row-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.opsi-row-card.is-key {
+  border-color: var(--accent-matcha);
+  background: var(--accent-matcha-bg);
+}
+
+.sticky-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 640px) {
+  .search-bar {
+    width: 100%;
+  }
+  .search-bar .input,
+  .search-bar .select {
+    width: 100%;
+    min-width: 0;
+  }
+  .tabs {
+    width: 100%;
+  }
+  .tab-btn {
+    flex: 1;
+    text-align: center;
+  }
+  .sticky-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    padding: 0.75rem 0;
+  }
+  .sticky-form-actions .btn {
+    flex: 1;
+  }
+}
+
 .muted {
   color: var(--ink-muted);
   font-size: 0.88rem;

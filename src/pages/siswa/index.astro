@@ -30,7 +30,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { callFunction } from '@/scripts/api';
+  import { callFunction, readCache, writeCache } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
   import { formatWita, showAlert } from '@/scripts/ui-utils';
 
@@ -65,20 +65,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const tabJft = document.getElementById('tab-jft')!;
     const tabJlpt = document.getElementById('tab-jlpt')!;
 
-    async function loadList() {
-      listEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>';
-      const res = await callFunction<{ ujian: SiswaUjianItem[] }>('siswa-ujian', {
-        jenis: activeFilter || undefined,
-      });
+    let lastItems: SiswaUjianItem[] = [];
 
-      if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat daftar ujian.');
-        listEl.innerHTML = '';
-        return;
-      }
-
+    function renderList() {
       const q = searchSiswa.value.trim().toLowerCase();
-      const items = (res.data.ujian ?? []).filter(
+      const items = lastItems.filter(
         (item) => !q || item.ujian.judul.toLowerCase().includes(q),
       );
       listEl.innerHTML = '';
@@ -166,6 +157,33 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         card.appendChild(footer);
         listEl.appendChild(card);
       }
+    }
+
+    async function loadList() {
+      const cKey = `siswa_ujian_${activeFilter}`;
+      const cached = readCache<SiswaUjianItem[]>(cKey);
+      if (cached) {
+        lastItems = cached;
+        renderList();
+      } else {
+        listEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>';
+      }
+
+      const res = await callFunction<{ ujian: SiswaUjianItem[] }>('siswa-ujian', {
+        jenis: activeFilter || undefined,
+      });
+
+      if (!res.ok) {
+        if (!cached) {
+          showAlert(alertEl, res.data.error ?? 'Gagal memuat daftar ujian.');
+          listEl.innerHTML = '';
+        }
+        return;
+      }
+
+      lastItems = res.data.ujian ?? [];
+      writeCache(cKey, lastItems);
+      renderList();
     }
 
     function setTab(filter: '' | 'JFT' | 'JLPT') {

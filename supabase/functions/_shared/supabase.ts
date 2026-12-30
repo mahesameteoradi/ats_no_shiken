@@ -98,13 +98,7 @@ export async function requireAuthUser(req: Request) {
     pengguna.sesi_berakhir_pada = perpanjang;
   }
 
-  let fotoUrl: string | null = null;
-  if (pengguna.foto_path) {
-    const { data: signed } = await admin.storage.from('cbt-media').createSignedUrl(pengguna.foto_path, 21600);
-    fotoUrl = signed?.signedUrl ?? null;
-  }
-
-  return { admin, authUser: userRes.user, pengguna: { ...pengguna, foto_url: fotoUrl } };
+  return { admin, authUser: userRes.user, pengguna };
 }
 
 export async function signFotoUrlMap(

@@ -157,45 +157,51 @@ export async function requirePageAuth(
   }
   setupHeaderNav(p);
 
-  (async () => {
-    if (session.expires_at && session.expires_at * 1000 - Date.now() < 5 * 60 * 1000) {
-      const ref = await callFunction<{
-        access_token: string;
-        refresh_token: string;
-        expires_at: number;
-      }>('auth-sesi', { action: 'refresh', refresh_token: session.refresh_token }, false);
+  const lastSync = Number(sessionStorage.getItem('ats_last_sesi_sync') ?? '0');
+  const needsRefresh = Boolean(session.expires_at && session.expires_at * 1000 - Date.now() < 5 * 60 * 1000);
 
-      if (ref.ok && ref.data.access_token) {
-        saveSession({
-          ...session,
-          access_token: ref.data.access_token,
-          refresh_token: ref.data.refresh_token,
-          expires_at: ref.data.expires_at,
-        });
-      }
-    }
+  if (needsRefresh || Date.now() - lastSync > 60000) {
+    sessionStorage.setItem('ats_last_sesi_sync', String(Date.now()));
+    (async () => {
+      if (needsRefresh) {
+        const ref = await callFunction<{
+          access_token: string;
+          refresh_token: string;
+          expires_at: number;
+        }>('auth-sesi', { action: 'refresh', refresh_token: session.refresh_token }, false);
 
-    const check = await callFunction<{ pengguna: PenggunaSession }>('auth-sesi', {}, true);
-    if (!check.ok || !check.data.pengguna) {
-      if (check.status === 401 || check.status === 403) {
-        clearSession();
-        window.location.href = '/login';
+        if (ref.ok && ref.data.access_token) {
+          saveSession({
+            ...session,
+            access_token: ref.data.access_token,
+            refresh_token: ref.data.refresh_token,
+            expires_at: ref.data.expires_at,
+          });
+        }
       }
-      return;
-    }
 
-    const latest = loadSession();
-    if (latest) {
-      saveSession({ ...latest, pengguna: check.data.pengguna });
-      const avatarBox = document.getElementById('nav-avatar-box');
-      if (avatarBox && check.data.pengguna.foto_url) {
-        renderAvatar(avatarBox, check.data.pengguna);
+      const check = await callFunction<{ pengguna: PenggunaSession }>('auth-sesi', {}, true);
+      if (!check.ok || !check.data.pengguna) {
+        if (check.status === 401 || check.status === 403) {
+          clearSession();
+          window.location.href = '/login';
+        }
+        return;
       }
-    }
-    if (check.data.pengguna.wajib_ganti_pin && !allowMustChangePin) {
-      window.location.href = '/ganti-pin';
-    }
-  })();
+
+      const latest = loadSession();
+      if (latest) {
+        saveSession({ ...latest, pengguna: check.data.pengguna });
+        const avatarBox = document.getElementById('nav-avatar-box');
+        if (avatarBox && check.data.pengguna.foto_url) {
+          renderAvatar(avatarBox, check.data.pengguna);
+        }
+      }
+      if (check.data.pengguna.wajib_ganti_pin && !allowMustChangePin) {
+        window.location.href = '/ganti-pin';
+      }
+    })();
+  }
 
   return p;
 }

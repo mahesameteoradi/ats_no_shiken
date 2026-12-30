@@ -149,7 +149,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { callFunction } from '@/scripts/api';
+  import { callFunction, readCache, writeCache } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
   import { createAvatarNode, downloadCsv, hideAlert, showAlert, uiAlert } from '@/scripts/ui-utils';
 
@@ -331,11 +331,18 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     document.getElementById('btn-search-akun')!.addEventListener('click', renderAkunGrid);
 
     async function loadData() {
+      const cached = readCache<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin_akun');
+      if (cached) {
+        kelasList = cached.kelas;
+        allAkun = cached.akun;
+        renderAkunGrid();
+      }
+
       const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
         action: 'list_data',
       });
       if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        if (!cached) showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
         return;
       }
 
@@ -353,6 +360,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       }
 
       allAkun = res.data.akun ?? [];
+      writeCache('admin_akun', { kelas: kelasList, akun: allAkun });
       renderAkunGrid();
     }
 

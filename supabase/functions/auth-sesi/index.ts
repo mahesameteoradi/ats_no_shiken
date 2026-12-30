@@ -28,7 +28,13 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: auth.error }, auth.status);
     }
 
-    return jsonResponse({ pengguna: auth.pengguna });
+    let fotoUrl: string | null = null;
+    if (auth.pengguna.foto_path) {
+      const { data: signed } = await auth.admin.storage.from('cbt-media').createSignedUrl(auth.pengguna.foto_path, 21600);
+      fotoUrl = signed?.signedUrl ?? null;
+    }
+
+    return jsonResponse({ pengguna: { ...auth.pengguna, foto_url: fotoUrl } });
   } catch {
     return jsonResponse({ error: 'Permintaan tidak valid.' }, 400);
   }

@@ -18,22 +18,17 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
     <!-- Pemilih Jenis Ujian (Terpisah) -->
     <div class="card" style="margin-bottom:1rem;">
-      <div class="row-between">
-        <div class="tabs" role="tablist" aria-label="Jenis Ujian">
-          <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true" data-jenis="JFT">
-            JFT-Basic
-          </button>
-          <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false" data-jenis="JLPT">
-            JLPT (N5–N1)
-          </button>
-        </div>
-
-        <div class="row">
-          <div class="search-bar">
-            <input id="search-soal" type="search" class="input" placeholder="Cari teks soal..." style="min-width:170px;" />
-            <button type="button" id="btn-search-soal" class="btn btn-primary btn-sm">Cari</button>
+      <div class="form-grid" style="gap:0.75rem;">
+        <div class="row-between">
+          <div class="tabs" role="tablist" aria-label="Jenis Ujian">
+            <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true" data-jenis="JFT">
+              JFT-Basic
+            </button>
+            <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false" data-jenis="JLPT">
+              JLPT (N5–N1)
+            </button>
           </div>
-          <div id="filter-level-wrap" class="hidden">
+          <div id="filter-level-wrap" class="hidden" style="min-width:140px;">
             <select id="filter-level" class="select" aria-label="Filter Level JLPT">
               <option value="">Semua Level</option>
               <option value="N5">N5</option>
@@ -43,9 +38,14 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
               <option value="N1">N1</option>
             </select>
           </div>
-          <select id="filter-bagian" class="select" aria-label="Filter Bagian">
+        </div>
+
+        <div class="search-bar">
+          <input id="search-soal" type="search" class="input" placeholder="Cari teks soal..." />
+          <select id="filter-bagian" class="select" aria-label="Filter Bagian" style="max-width:260px;">
             <option value="">Semua Bagian</option>
           </select>
+          <button type="button" id="btn-search-soal" class="btn btn-primary btn-sm">Cari</button>
         </div>
       </div>
     </div>
@@ -129,7 +129,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           <span>Tandai sebagai soal contoh buatan sendiri <strong>[CONTOH]</strong></span>
         </label>
 
-        <div class="row">
+        <div class="sticky-form-actions">
+          <button type="button" id="btn-batal-form-bottom" class="btn btn-outline">Batal</button>
           <button type="submit" id="btn-simpan-soal" class="btn btn-primary">Simpan Soal</button>
         </div>
       </form>
@@ -143,7 +144,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { callFunction } from '@/scripts/api';
+  import { callFunction, readCache, writeCache } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
   import { hideAlert, showAlert, uiConfirm } from '@/scripts/ui-utils';
 
@@ -245,21 +246,28 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       for (let i = 0; i < opsiCount; i++) {
         const id = String.fromCharCode(65 + i);
         const teks = values?.[i]?.teks ?? '';
+        const isKey = (values ? kunciId === values[i]?.id : kunciId === id) || (i === 0 && !kunciId);
+
         const row = document.createElement('div');
-        row.className = 'row';
+        row.className = isKey ? 'opsi-row-card is-key' : 'opsi-row-card';
 
         const radio = document.createElement('input');
         radio.type = 'radio';
         radio.name = 'kunci_radio';
         radio.value = id;
-        radio.checked = (values ? kunciId === values[i]?.id : kunciId === id) || (i === 0 && !kunciId);
+        radio.checked = isKey;
         radio.style.width = '22px';
         radio.style.height = '22px';
+        radio.style.flexShrink = '0';
         radio.setAttribute('aria-label', `Kunci opsi ${id}`);
+        radio.addEventListener('change', () => {
+          opsiBuilder.querySelectorAll('.opsi-row-card').forEach((el) => el.classList.remove('is-key'));
+          row.classList.add('is-key');
+        });
 
         const badge = document.createElement('strong');
         badge.textContent = `${id}.`;
-        badge.style.minWidth = '24px';
+        badge.style.minWidth = '20px';
 
         const inp = document.createElement('input');
         inp.type = 'text';
@@ -268,8 +276,28 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         inp.value = teks;
         inp.placeholder = `Teks opsi ${id}`;
         inp.style.flex = '1';
+        inp.style.minWidth = '0';
 
         row.append(radio, badge, inp);
+
+        if (opsiCount > 2) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'btn btn-outline btn-sm';
+          rmBtn.textContent = '×';
+          rmBtn.style.minWidth = '40px';
+          rmBtn.setAttribute('aria-label', `Hapus opsi ${id}`);
+          rmBtn.addEventListener('click', () => {
+            const current = getCurrentOpsiInputs().filter((_, idx) => idx !== i);
+            opsiCount--;
+            renderOpsiBuilder(
+              current.map((c, idx) => ({ id: String.fromCharCode(65 + idx), teks: c.teks })),
+              getSelectedKunci(),
+            );
+          });
+          row.appendChild(rmBtn);
+        }
+
         opsiBuilder.appendChild(row);
       }
     }
@@ -380,6 +408,9 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     document.getElementById('btn-batal-form')!.addEventListener('click', () => {
       formCard.classList.add('hidden');
     });
+    document.getElementById('btn-batal-form-bottom')!.addEventListener('click', () => {
+      formCard.classList.add('hidden');
+    });
 
     document.getElementById('btn-isi-contoh')!.addEventListener('click', () => {
       if (activeJenis === 'JFT') {
@@ -414,7 +445,15 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     });
 
     async function loadSoal() {
-      soalListEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat bank soal...</p></div>';
+      const cacheKey = `soal_${activeJenis}_${filterLevel.value}_${filterBagian.value}`;
+      const cached = readCache<SoalRow[]>(cacheKey);
+      if (cached) {
+        currentSoalList = cached;
+        renderSoalList();
+      } else {
+        soalListEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat bank soal...</p></div>';
+      }
+
       const res = await callFunction<{ soal: SoalRow[] }>('guru-soal', {
         action: 'list',
         jenis: activeJenis,
@@ -423,12 +462,15 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       });
 
       if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat bank soal.');
-        soalListEl.innerHTML = '';
+        if (!cached) {
+          showAlert(alertEl, res.data.error ?? 'Gagal memuat bank soal.');
+          soalListEl.innerHTML = '';
+        }
         return;
       }
 
       currentSoalList = res.data.soal ?? [];
+      writeCache(cacheKey, currentSoalList);
       renderSoalList();
     }
 

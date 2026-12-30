@@ -18,6 +18,8 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title} — Sistem Ujian ATS</title>
     <meta name="description" content="Sistem Ujian Berbasis Komputer JFT-Basic dan JLPT Akatsuki Tourism School Indonesia" />
+    {supabaseUrl && <link rel="preconnect" href={supabaseUrl} crossorigin />}
+    {supabaseUrl && <link rel="dns-prefetch" href={supabaseUrl} />}
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
     <link rel="shortcut icon" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
