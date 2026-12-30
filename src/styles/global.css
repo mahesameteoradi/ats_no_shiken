@@ -831,10 +831,7 @@ th {
   .login-split {
     grid-template-columns: 1fr;
   }
-  .login-pane-right {
-    order: -1;
-    padding: 1.5rem 1.25rem;
-  }
+  .login-pane-right,
   .login-pane-left {
     padding: 1.5rem 1.25rem;
   }
