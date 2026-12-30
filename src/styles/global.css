@@ -715,6 +715,129 @@ th {
   flex-shrink: 0;
 }
 
+/* Split-Screen Login (Dua Bilah Berseberangan) */
+.login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
+
+.login-split {
+  width: 100%;
+  max-width: 980px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+}
+
+.login-pane-left {
+  background: linear-gradient(145deg, #16253d 0%, #23395d 60%, #2c4770 100%);
+  color: #f8fafc;
+  padding: 2.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  position: relative;
+}
+
+.login-pane-left::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/motifs/seigaiha.svg");
+  background-size: 140px 70px;
+  opacity: 0.14;
+  pointer-events: none;
+  filter: invert(1);
+}
+
+.login-pane-left > * {
+  position: relative;
+  z-index: 1;
+}
+
+.vm-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+}
+
+.vm-pill {
+  display: inline-block;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(200, 62, 55, 0.9);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+
+.vm-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.vm-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: rgba(248, 250, 252, 0.9);
+}
+
+.vm-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: rgba(248, 250, 252, 0.9);
+}
+
+.login-pane-right {
+  background: var(--bg-surface);
+  padding: 2.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.login-right-head {
+  text-align: right;
+  margin-bottom: 1.25rem;
+}
+
+.login-pane-right .field label {
+  text-align: right;
+}
+
+.login-pane-right .input {
+  text-align: right;
+}
+
+@media (max-width: 860px) {
+  .login-split {
+    grid-template-columns: 1fr;
+  }
+  .login-pane-right {
+    order: -1;
+    padding: 1.5rem 1.25rem;
+  }
+  .login-pane-left {
+    padding: 1.5rem 1.25rem;
+  }
+}
+
 .muted {
   color: var(--ink-muted);
   font-size: 0.88rem;

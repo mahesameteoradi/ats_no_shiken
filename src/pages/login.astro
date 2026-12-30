@@ -2,58 +2,95 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 ---
 <BaseLayout title="Masuk" showNav={false}>
-  <div class="container-narrow">
-    <div class="card anim-fade-up">
-      <div class="row-between" style="margin-bottom: 1rem;">
-        <div class="brand">
-          <img src="/logo-akatsuki.jpg" alt="Logo Akatsuki Tourism School" class="brand-logo" width="44" height="44" style="width:44px;height:44px;" />
+  <div class="login-shell">
+    <div class="login-split anim-fade-up">
+      <!-- Bilah Kiri (Gelap Kontras): Identitas + Visi & Misi -->
+      <section class="login-pane-left" aria-label="Visi dan Misi Akatsuki Tourism School">
+        <div class="row" style="gap:0.85rem;">
+          <img
+            src="/logo-akatsuki.jpg"
+            alt="Logo Akatsuki Tourism School"
+            class="brand-logo"
+            width="52"
+            height="52"
+            style="width:52px;height:52px;border-color:rgba(255,255,255,0.35);"
+          />
           <div>
-            <div>Sistem Ujian ATS</div>
-            <div class="jp-sub">Akatsuki Tourism School・試験</div>
+            <div style="font-weight:700;font-size:1.12rem;">Akatsuki Tourism School</div>
+            <div style="font-size:0.84rem;opacity:0.82;">Sistem Ujian JFT-Basic &amp; JLPT・試験</div>
           </div>
         </div>
-        <img src="/motifs/sakura.svg" alt="" width="40" height="40" aria-hidden="true" />
-      </div>
 
-      <h1 class="page-title">Masuk Akun <span class="jp-sub">ログイン</span></h1>
-      <p class="page-subtitle">Gunakan ID dan PIN 6 angka dari admin.</p>
+        <div class="form-grid" style="gap:0.85rem;">
+          <div class="vm-card">
+            <span class="vm-pill">Visi</span>
+            <h2 class="vm-title">Tujuan Jangka Panjang</h2>
+            <p class="vm-text">
+              Menjadi lembaga pelatihan dan pembekalan karir internasional terpercaya yang melahirkan tenaga kerja kompeten, disiplin, dan berdaya saing global.
+            </p>
+          </div>
 
-      <div id="login-alert" class="alert hidden" role="alert"></div>
+          <div class="vm-card">
+            <span class="vm-pill">Misi</span>
+            <h2 class="vm-title">Langkah Strategis</h2>
+            <ul class="vm-list">
+              <li>Menyelenggarakan pelatihan bahasa asing intensif dengan standar kelulusan tinggi.</li>
+              <li>Membentuk karakter kerja profesional yang selaras dengan budaya kerja Jepang dan internasional.</li>
+              <li>Memberikan pendampingan transparan dari tahap seleksi, ujian, hingga keberangkatan.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
-      <form id="login-form" class="form-grid" novalidate>
-        <div class="field">
-          <label for="login_id">ID Pengguna</label>
-          <input
-            id="login_id"
-            name="login_id"
-            type="text"
-            class="input"
-            autocomplete="username"
-            required
-            placeholder="Contoh: siswa01"
-          />
+      <!-- Bilah Kanan (Putih Bersih, Rata Kanan): Form Login -->
+      <section class="login-pane-right" aria-label="Form Masuk Akun">
+        <div class="login-right-head">
+          <div class="row" style="justify-content:flex-end;margin-bottom:0.5rem;">
+            <img src="/motifs/sakura.svg" alt="" width="34" height="34" aria-hidden="true" />
+          </div>
+          <h1 class="page-title">Masuk Akun <span class="jp-sub">ログイン</span></h1>
+          <p class="page-subtitle" style="margin-bottom:0;">Gunakan ID dan PIN 6 angka dari admin.</p>
         </div>
 
-        <div class="field">
-          <label for="pin">PIN (6 angka)</label>
-          <input
-            id="pin"
-            name="pin"
-            type="password"
-            inputmode="numeric"
-            pattern="\d{6}"
-            maxlength="6"
-            class="input"
-            autocomplete="current-password"
-            required
-            placeholder="••••••"
-          />
-        </div>
+        <div id="login-alert" class="alert hidden" role="alert"></div>
 
-        <button type="submit" id="login-btn" class="btn btn-primary">
-          Masuk
-        </button>
-      </form>
+        <form id="login-form" class="form-grid" novalidate>
+          <div class="field">
+            <label for="login_id">ID Pengguna</label>
+            <input
+              id="login_id"
+              name="login_id"
+              type="text"
+              class="input"
+              autocomplete="username"
+              required
+              placeholder="Contoh: siswa01"
+            />
+          </div>
+
+          <div class="field">
+            <label for="pin">PIN (6 angka)</label>
+            <input
+              id="pin"
+              name="pin"
+              type="password"
+              inputmode="numeric"
+              pattern="\d{6}"
+              maxlength="6"
+              class="input"
+              autocomplete="current-password"
+              required
+              placeholder="••••••"
+            />
+          </div>
+
+          <div class="row" style="justify-content:flex-end;margin-top:0.25rem;">
+            <button type="submit" id="login-btn" class="btn btn-primary" style="min-width:150px;">
+              Masuk
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   </div>
 </BaseLayout>
