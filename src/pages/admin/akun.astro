@@ -12,7 +12,6 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     </div>
 
     <div id="akun-alert" class="alert hidden" role="alert"></div>
-    <div id="pin-once-box" class="alert alert-warn hidden" role="status"></div>
 
     <div class="card">
       <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Tambah Akun Baru</h2>
@@ -34,10 +33,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           </select>
         </div>
         <div class="field" id="new_kelas_wrap">
-          <div class="row-between">
-            <label for="new_kelas_id">Kelas (untuk Siswa)</label>
-            <button type="button" id="btn-quick-kelas" class="btn btn-outline btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;font-size:0.8rem;">+ Tambah Kelas</button>
-          </div>
+          <label for="new_kelas_id">Kelas (untuk Siswa)</label>
           <select id="new_kelas_id" class="select">
             <option value="">-- Tanpa Kelas --</option>
           </select>
@@ -151,7 +147,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 <script>
   import { callFunction } from '@/scripts/api';
   import { requirePageAuth } from '@/scripts/auth';
-  import { downloadCsv, hideAlert, showAlert } from '@/scripts/ui-utils';
+  import { downloadCsv, hideAlert, showAlert, uiAlert } from '@/scripts/ui-utils';
 
   interface KelasRow { id: string; nama: string; }
   interface AkunRow {
@@ -167,7 +163,6 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   const user = await requirePageAuth(['admin']);
   if (user) {
     const alertEl = document.getElementById('akun-alert');
-    const pinOnceBox = document.getElementById('pin-once-box');
     const tbody = document.getElementById('akun-tbody')!;
     const kelasSelect = document.getElementById('new_kelas_id') as HTMLSelectElement;
     const peranSelect = document.getElementById('new_peran') as HTMLSelectElement;
@@ -258,11 +253,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
             showAlert(alertEl, r.data.error ?? 'Gagal reset PIN.');
             return;
           }
-          showAlert(
-            pinOnceBox,
-            `PIN sementara baru untuk ${a.login_id}: ${r.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
-            'warn',
-          );
+          await uiAlert({
+            title: 'PIN Sementara Baru',
+            message: `PIN sementara untuk ${a.login_id}: ${r.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
+          });
           await loadData();
         });
 
@@ -313,7 +307,6 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAlert(alertEl);
-      hideAlert(pinOnceBox);
 
       const loginId = (document.getElementById('new_login_id') as HTMLInputElement).value.trim();
       const nama = (document.getElementById('new_nama') as HTMLInputElement).value.trim();
@@ -337,11 +330,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
       form.reset();
       kelasWrap.classList.remove('hidden');
-      showAlert(
-        pinOnceBox,
-        `Akun ${loginId} berhasil dibuat. PIN sementara: ${res.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
-        'warn',
-      );
+      await uiAlert({
+        title: 'Akun Berhasil Dibuat',
+        message: `Akun ${loginId} berhasil dibuat. PIN sementara: ${res.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
+      });
       await loadData();
     });
 
@@ -380,7 +372,6 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       qkModal.classList.remove('hidden');
       qkNama.focus();
     };
-    document.getElementById('btn-quick-kelas')!.addEventListener('click', openQuickKelas);
     document.getElementById('btn-quick-kelas-2')!.addEventListener('click', openQuickKelas);
     document.getElementById('btn-qk-cancel')!.addEventListener('click', () => {
       qkModal.classList.add('hidden');
