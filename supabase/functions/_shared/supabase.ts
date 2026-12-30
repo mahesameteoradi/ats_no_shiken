@@ -65,7 +65,7 @@ export async function requireAuthUser(req: Request) {
 
   const { data: pengguna, error: pErr } = await admin
     .from('pengguna')
-    .select('id, auth_user_id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, sesi_berakhir_pada')
+    .select('id, auth_user_id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, sesi_berakhir_pada, foto_path')
     .eq('auth_user_id', userRes.user.id)
     .single();
 
@@ -98,5 +98,11 @@ export async function requireAuthUser(req: Request) {
     pengguna.sesi_berakhir_pada = perpanjang;
   }
 
-  return { admin, authUser: userRes.user, pengguna };
+  let fotoUrl: string | null = null;
+  if (pengguna.foto_path) {
+    const { data: signed } = await admin.storage.from('cbt-media').createSignedUrl(pengguna.foto_path, 21600);
+    fotoUrl = signed?.signedUrl ?? null;
+  }
+
+  return { admin, authUser: userRes.user, pengguna: { ...pengguna, foto_url: fotoUrl } };
 }

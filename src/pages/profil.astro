@@ -1,0 +1,191 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Profil Saya">
+  <div class="container-narrow" style="max-width:620px;">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h1 class="page-title" style="margin:0;">Profil Saya <span class="jp-sub">プロフィール</span></h1>
+          <p class="page-subtitle" style="margin:0.2rem 0 0;">Informasi akun dan foto profil Anda.</p>
+        </div>
+        <a href="/" id="profil-back-btn" class="btn btn-outline btn-sm">Beranda</a>
+      </div>
+
+      <div id="profil-alert" class="alert hidden" role="alert"></div>
+
+      <div class="row" style="gap:1.25rem;margin-bottom:1.25rem;align-items:center;">
+        <div id="profil-avatar-wrap" class="avatar-circle" style="width:84px;height:84px;font-size:1.8rem;"></div>
+        <div class="form-grid" style="flex:1;gap:0.5rem;">
+          <label for="foto_input" style="font-weight:600;font-size:0.92rem;">Perbarui Foto Profil (PNG/JPG/WEBP)</label>
+          <div class="row">
+            <input id="foto_input" type="file" accept="image/png,image/jpeg,image/webp" class="input" style="flex:1;" />
+            <button type="button" id="btn-hapus-foto" class="btn btn-outline btn-sm hidden">Hapus Foto</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="grid-2">
+          <div>
+            <div class="muted">Nama Lengkap</div>
+            <strong id="p-nama">-</strong>
+          </div>
+          <div>
+            <div class="muted">ID Pengguna</div>
+            <strong id="p-id">-</strong>
+          </div>
+          <div>
+            <div class="muted">Peran</div>
+            <strong id="p-peran" style="text-transform:capitalize;">-</strong>
+          </div>
+          <div id="p-kelas-wrap" class="hidden">
+            <div class="muted">Kelas</div>
+            <strong id="p-kelas">-</strong>
+          </div>
+          <div>
+            <div class="muted">Sesi Aktif Hingga</div>
+            <strong id="p-sesi">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:1rem;">
+        <a href="/ganti-pin" class="btn btn-outline">Ganti PIN</a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction, loadSession, saveSession, type PenggunaSession } from '@/scripts/api';
+  import { homePathForRole, renderAvatar, requirePageAuth } from '@/scripts/auth';
+  import { formatWita, hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  const user = await requirePageAuth();
+  if (user) {
+    const backBtn = document.getElementById('profil-back-btn') as HTMLAnchorElement;
+    backBtn.href = homePathForRole(user.peran);
+
+    const alertEl = document.getElementById('profil-alert');
+    const fotoInput = document.getElementById('foto_input') as HTMLInputElement;
+    const btnHapusFoto = document.getElementById('btn-hapus-foto') as HTMLButtonElement;
+
+    function syncAvatarUI(p: PenggunaSession) {
+      const bigWrap = document.getElementById('profil-avatar-wrap');
+      if (bigWrap) {
+        if (p.foto_url) {
+          const img = document.createElement('img');
+          img.src = p.foto_url;
+          img.alt = `Foto ${p.nama}`;
+          img.className = 'avatar-circle';
+          img.id = 'profil-avatar-wrap';
+          img.style.width = '84px';
+          img.style.height = '84px';
+          bigWrap.replaceWith(img);
+        } else {
+          const div = document.createElement('div');
+          div.id = 'profil-avatar-wrap';
+          div.className = 'avatar-circle';
+          div.style.width = '84px';
+          div.style.height = '84px';
+          div.style.fontSize = '1.8rem';
+          div.textContent = (p.nama?.trim().charAt(0) || '?').toUpperCase();
+          bigWrap.replaceWith(div);
+        }
+      }
+
+      const navAvatar = document.getElementById('nav-avatar-box');
+      if (navAvatar) {
+        if (p.foto_url) {
+          renderAvatar(navAvatar, p);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'avatar-circle';
+          span.id = 'nav-avatar-box';
+          span.textContent = (p.nama?.trim().charAt(0) || '?').toUpperCase();
+          navAvatar.replaceWith(span);
+        }
+      }
+      btnHapusFoto.classList.toggle('hidden', !p.foto_url);
+    }
+
+    const res = await callFunction<{ pengguna: PenggunaSession & { kelas_nama?: string | null } }>('profil-kelola', {
+      action: 'get',
+    });
+
+    const p = res.ok && res.data.pengguna ? res.data.pengguna : user;
+    document.getElementById('p-nama')!.textContent = p.nama;
+    document.getElementById('p-id')!.textContent = p.login_id;
+    document.getElementById('p-peran')!.textContent = p.peran;
+    document.getElementById('p-sesi')!.textContent = formatWita(p.sesi_berakhir_pada);
+    if (p.peran === 'siswa') {
+      document.getElementById('p-kelas-wrap')!.classList.remove('hidden');
+      document.getElementById('p-kelas')!.textContent = (p as { kelas_nama?: string | null }).kelas_nama ?? 'Belum ada kelas';
+    }
+    syncAvatarUI(p);
+
+    fotoInput.addEventListener('change', async () => {
+      const file = fotoInput.files?.[0];
+      if (!file) return;
+      hideAlert(alertEl);
+
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+      const up = await callFunction<{ path: string; signedUrl: string }>('profil-kelola', {
+        action: 'upload_url',
+        ext,
+      });
+      if (!up.ok || !up.data.signedUrl) {
+        showAlert(alertEl, up.data.error ?? 'Gagal menyiapkan unggahan foto.');
+        return;
+      }
+
+      const put = await fetch(up.data.signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'image/jpeg' },
+        body: file,
+      });
+      if (!put.ok) {
+        showAlert(alertEl, 'Gagal mengunggah foto ke penyimpanan.');
+        return;
+      }
+
+      const sv = await callFunction<{ foto_url: string | null }>('profil-kelola', {
+        action: 'save_foto',
+        foto_path: up.data.path,
+      });
+      if (!sv.ok) {
+        showAlert(alertEl, sv.data.error ?? 'Gagal menyimpan foto profil.');
+        return;
+      }
+
+      const sess = loadSession();
+      if (sess) {
+        const updated = { ...sess.pengguna, foto_url: sv.data.foto_url };
+        saveSession({ ...sess, pengguna: updated });
+        syncAvatarUI(updated);
+      }
+      fotoInput.value = '';
+      showAlert(alertEl, 'Foto profil berhasil diperbarui.', 'success');
+    });
+
+    btnHapusFoto.addEventListener('click', async () => {
+      hideAlert(alertEl);
+      const sv = await callFunction<{ foto_url: null }>('profil-kelola', {
+        action: 'save_foto',
+        foto_path: null,
+      });
+      if (!sv.ok) {
+        showAlert(alertEl, sv.data.error ?? 'Gagal menghapus foto.');
+        return;
+      }
+      const sess = loadSession();
+      if (sess) {
+        const updated = { ...sess.pengguna, foto_url: null };
+        saveSession({ ...sess, pengguna: updated });
+        syncAvatarUI(updated);
+      }
+      showAlert(alertEl, 'Foto profil dihapus.', 'success');
+    });
+  }
+</script>

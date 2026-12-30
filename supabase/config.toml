@@ -58,3 +58,6 @@ verify_jwt = false
 
 [functions.rekap-nilai]
 verify_jwt = false
+
+[functions.profil-kelola]
+verify_jwt = false

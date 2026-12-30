@@ -6,6 +6,7 @@ export interface PenggunaSession {
   kelas_id: string | null;
   wajib_ganti_pin: boolean;
   sesi_berakhir_pada: string | null;
+  foto_url?: string | null;
 }
 
 export interface StoredSession {

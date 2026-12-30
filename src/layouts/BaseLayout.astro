@@ -21,19 +21,56 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
   </head>
   <body data-supabase-url={supabaseUrl} data-supabase-anon={supabaseAnonKey}>
     {showNav && (
-      <header class="site-header">
-        <div class="header-inner">
-          <a href="/" class="brand">
-            <span class="brand-seal" aria-hidden="true">試</span>
-            <span>Sistem Ujian ATS <span class="jp-sub">試験</span></span>
-          </a>
-          <nav class="nav-links" id="main-nav" aria-label="Navigasi utama">
-            <span class="muted" id="nav-user-label"></span>
-            <a href="/ganti-pin" class="nav-link hidden" id="nav-pin-link">Ganti PIN</a>
-            <button type="button" class="btn btn-outline btn-sm hidden" id="nav-logout-btn">Keluar</button>
-          </nav>
-        </div>
-      </header>
+      <>
+        <header class="site-header">
+          <div class="header-inner">
+            <div class="row">
+              <button
+                type="button"
+                id="menu-toggle-btn"
+                class="menu-toggle-btn hidden"
+                aria-label="Buka menu navigasi"
+                aria-expanded="false"
+                aria-controls="nav-drawer"
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+              <a href="/" class="brand">
+                <span class="brand-seal" aria-hidden="true">試</span>
+                <span>Sistem Ujian ATS <span class="jp-sub">試験</span></span>
+              </a>
+            </div>
+
+            <div class="nav-links" id="main-nav">
+              <a href="/profil" class="user-pill hidden" id="nav-user-pill" title="Profil Saya">
+                <span class="avatar-circle" id="nav-avatar-box"></span>
+                <span id="nav-user-label"></span>
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+        <aside id="nav-drawer" class="nav-drawer" aria-label="Menu Navigasi">
+          <div class="drawer-header">
+            <div class="row">
+              <span class="brand-seal" aria-hidden="true">試</span>
+              <strong>Menu ATS</strong>
+            </div>
+            <button type="button" id="drawer-close-btn" class="menu-toggle-btn" aria-label="Tutup menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <nav class="drawer-links" id="drawer-links"></nav>
+        </aside>
+      </>
     )}
     <main>
       <slot />

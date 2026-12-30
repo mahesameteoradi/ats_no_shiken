@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
 
     const { data: pengguna, error: pErr } = await admin
       .from('pengguna')
-      .select('id, auth_user_id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, gagal_login, terkunci_hingga')
+      .select('id, auth_user_id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin, gagal_login, terkunci_hingga, foto_path')
       .eq('login_id', loginId)
       .single();
 
@@ -109,6 +109,12 @@ Deno.serve(async (req) => {
       aksi: 'login_berhasil',
     });
 
+    let fotoUrl: string | null = null;
+    if (pengguna.foto_path) {
+      const { data: signed } = await admin.storage.from('cbt-media').createSignedUrl(pengguna.foto_path, 21600);
+      fotoUrl = signed?.signedUrl ?? null;
+    }
+
     return jsonResponse({
       access_token: signInData.session.access_token,
       refresh_token: signInData.session.refresh_token,
@@ -121,6 +127,7 @@ Deno.serve(async (req) => {
         kelas_id: pengguna.kelas_id,
         wajib_ganti_pin: pengguna.wajib_ganti_pin,
         sesi_berakhir_pada: sesiBerakhir,
+        foto_url: fotoUrl,
       },
     });
   } catch {
