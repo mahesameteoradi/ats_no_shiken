@@ -57,13 +57,20 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       showAlert(alertEl, 'ID ujian tidak ditemukan.');
     } else {
       const res = await callFunction<{
-        ujian: { judul: string; jenis: string; level: string | null; nilai_lulus: number; tampilkan_pembahasan: boolean; sudah_tutup: boolean };
-        peserta: { status: string; cara_berakhir: string | null; selesai_pada: string | null; skor_total: number | null; skor_bagian: Record<string, number> | null; lulus: boolean | null };
+        menunggu_acc?: boolean;
+        ujian: { judul: string; jenis: string; level: string | null; nilai_lulus?: number; tampilkan_pembahasan?: boolean; sudah_tutup?: boolean };
+        peserta: { status: string; cara_berakhir: string | null; selesai_pada: string | null; skor_total?: number | null; skor_bagian?: Record<string, number> | null; lulus?: boolean | null };
         pembahasan: Array<{ urutan: number; bagian: string; teks_soal: string; opsi: Array<{ id: string; teks: string }>; kunci_opsi_id: string; jawaban_siswa: string | null; nilai: number; pembahasan: string | null }> | null;
       }>('ujian-hasil', { ujian_id: ujianId });
 
       if (!res.ok) {
         showAlert(alertEl, res.data.error ?? 'Gagal memuat hasil ujian.');
+      } else if (res.data.menunggu_acc) {
+        showAlert(
+          alertEl,
+          `Ujian "${res.data.ujian.judul}" telah selesai. Hasil ujian menunggu persetujuan (ACC) guru sebelum dapat dilihat.`,
+          'warn',
+        );
       } else {
         const { ujian: u, peserta: p, pembahasan } = res.data;
         card.classList.remove('hidden');

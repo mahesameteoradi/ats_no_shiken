@@ -44,6 +44,7 @@ Deno.serve(async (req) => {
           nilai_lulus,
           nilai_min_bagian,
           tampilkan_pembahasan,
+          hasil_dibuka,
           jadwal_tutup,
           status
         )
@@ -77,9 +78,29 @@ Deno.serve(async (req) => {
       level: string | null;
       nilai_lulus: number;
       tampilkan_pembahasan: boolean;
+      hasil_dibuka: boolean;
       jadwal_tutup: string;
       status: string;
     };
+
+    if (!ujian.hasil_dibuka) {
+      return jsonResponse({
+        menunggu_acc: true,
+        ujian: {
+          id: ujian.id,
+          judul: ujian.judul,
+          jenis: ujian.jenis,
+          level: ujian.level,
+          hasil_dibuka: false,
+        },
+        peserta: {
+          status: peserta.status,
+          cara_berakhir: peserta.cara_berakhir,
+          selesai_pada: peserta.selesai_pada,
+        },
+        pembahasan: null,
+      });
+    }
 
     const sudahTutup = ujian.status === 'ditutup' || new Date() > new Date(ujian.jadwal_tutup);
     const bolehPembahasan =

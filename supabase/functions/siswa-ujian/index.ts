@@ -47,7 +47,8 @@ Deno.serve(async (req) => {
           jadwal_tutup,
           nilai_lulus,
           status,
-          tampilkan_pembahasan
+          tampilkan_pembahasan,
+          hasil_dibuka
         )
       `)
       .eq('siswa_id', pengguna.id)
@@ -74,18 +75,22 @@ Deno.serve(async (req) => {
       }
     }
 
-    const ujian = validRows.map((r) => ({
-      peserta_id: r.id,
-      ujian_id: r.ujian_id,
-      status_peserta: r.status,
-      cara_berakhir: r.cara_berakhir,
-      batas_waktu: r.batas_waktu,
-      selesai_pada: r.selesai_pada,
-      skor_total: r.skor_total,
-      lulus: r.lulus,
-      jumlah_soal: countMap.get(r.ujian_id) ?? 0,
-      ujian: r.cbt_ujian,
-    }));
+    const ujian = validRows.map((r) => {
+      const u = r.cbt_ujian as unknown as { hasil_dibuka?: boolean };
+      const acc = Boolean(u?.hasil_dibuka);
+      return {
+        peserta_id: r.id,
+        ujian_id: r.ujian_id,
+        status_peserta: r.status,
+        cara_berakhir: r.cara_berakhir,
+        batas_waktu: r.batas_waktu,
+        selesai_pada: r.selesai_pada,
+        skor_total: acc ? r.skor_total : null,
+        lulus: acc ? r.lulus : null,
+        jumlah_soal: countMap.get(r.ujian_id) ?? 0,
+        ujian: r.cbt_ujian,
+      };
+    });
 
     return jsonResponse({ ujian, server_now: new Date().toISOString() });
   } catch {

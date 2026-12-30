@@ -51,6 +51,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       jadwal_buka: string;
       jadwal_tutup: string;
       status: string;
+      hasil_dibuka?: boolean;
     };
   }
 
@@ -147,11 +148,18 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           span.textContent = 'Hubungi guru untuk membuka ulang.';
           actionDiv.appendChild(span);
         } else {
-          const a = document.createElement('a');
-          a.href = `/siswa/hasil?id=${encodeURIComponent(u.id)}`;
-          a.className = 'btn btn-outline';
-          a.textContent = 'Lihat Hasil';
-          actionDiv.appendChild(a);
+          if (u.hasil_dibuka) {
+            const a = document.createElement('a');
+            a.href = `/siswa/hasil?id=${encodeURIComponent(u.id)}`;
+            a.className = 'btn btn-outline';
+            a.textContent = 'Lihat Hasil';
+            actionDiv.appendChild(a);
+          } else {
+            const span = document.createElement('span');
+            span.className = 'badge badge-warn';
+            span.textContent = 'Menunggu ACC Guru';
+            actionDiv.appendChild(span);
+          }
         }
 
         footer.append(jadwal, actionDiv);

@@ -123,6 +123,25 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: true, batas_waktu: newBatas });
     }
 
+    if (action === 'toggle_hasil') {
+      const ujianId = body?.ujian_id;
+      const dibuka = Boolean(body?.hasil_dibuka);
+      if (!ujianId) return jsonResponse({ error: 'ujian_id wajib diisi.' }, 400);
+
+      let uQ = admin.from('cbt_ujian').update({ hasil_dibuka: dibuka }).eq('id', ujianId);
+      if (pengguna.peran === 'guru') uQ = uQ.eq('guru_id', pengguna.id);
+      const { error } = await uQ;
+      if (error) return jsonResponse({ error: error.message }, 400);
+
+      await admin.from('cbt_log').insert({
+        pelaku_id: pengguna.id,
+        ujian_id: ujianId,
+        aksi: dibuka ? 'guru_acc_hasil' : 'guru_tutup_hasil',
+      });
+
+      return jsonResponse({ ok: true, hasil_dibuka: dibuka });
+    }
+
     return jsonResponse({ error: 'Aksi tidak dikenal.' }, 400);
   } catch {
     return jsonResponse({ error: 'Permintaan tidak valid.' }, 400);

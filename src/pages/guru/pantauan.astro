@@ -35,8 +35,14 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title" id="pantauan-ujian-title">Daftar Peserta</h2>
-        <span class="muted" id="pantauan-summary"></span>
+        <div>
+          <h2 class="card-title" id="pantauan-ujian-title">Daftar Peserta</h2>
+          <span class="muted" id="pantauan-summary"></span>
+        </div>
+        <div class="row hidden" id="acc-hasil-wrap">
+          <span class="badge" id="acc-hasil-badge">Hasil: Belum di-ACC</span>
+          <button type="button" id="btn-toggle-acc" class="btn btn-primary btn-sm">ACC / Buka Hasil Siswa</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -109,6 +115,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const tbody = document.getElementById('pantauan-tbody')!;
     const titleEl = document.getElementById('pantauan-ujian-title')!;
     const summaryEl = document.getElementById('pantauan-summary')!;
+    const accWrap = document.getElementById('acc-hasil-wrap')!;
+    const accBadge = document.getElementById('acc-hasil-badge')!;
+    const btnToggleAcc = document.getElementById('btn-toggle-acc') as HTMLButtonElement;
+    let currentHasilDibuka = false;
     const reopenModal = document.getElementById('reopen-modal')!;
     const reopenForm = document.getElementById('reopen-form') as HTMLFormElement;
     const reopenId = document.getElementById('reopen-peserta-id') as HTMLInputElement;
@@ -136,7 +146,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       if (!ujianId) return;
 
       const res = await callFunction<{
-        ujian: { judul: string; aturan_keluar_aktif: boolean };
+        ujian: { judul: string; aturan_keluar_aktif: boolean; hasil_dibuka?: boolean };
         peserta: PesertaRow[];
         server_now: string;
       }>('guru-buka-ulang', { action: 'list', ujian_id: ujianId });
@@ -147,6 +157,12 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       }
 
       titleEl.textContent = res.data.ujian.judul;
+      currentHasilDibuka = Boolean(res.data.ujian.hasil_dibuka);
+      accWrap.classList.remove('hidden');
+      accBadge.className = currentHasilDibuka ? 'badge badge-ok' : 'badge badge-warn';
+      accBadge.textContent = currentHasilDibuka ? 'Hasil: Dibuka ke Siswa' : 'Hasil: Belum di-ACC';
+      btnToggleAcc.textContent = currentHasilDibuka ? 'Tutup Hasil Siswa' : 'ACC / Buka Hasil Siswa';
+      btnToggleAcc.className = currentHasilDibuka ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm';
       const q = searchPantauan.value.trim().toLowerCase();
       const rows = (res.data.peserta ?? []).filter(
         (p) =>
@@ -249,6 +265,26 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       reopenModal.classList.add('hidden');
     });
     document.getElementById('btn-refresh')!.addEventListener('click', loadPantauan);
+    btnToggleAcc.addEventListener('click', async () => {
+      const ujianId = selectUjian.value;
+      if (!ujianId) return;
+      hideAlert(alertEl);
+      const r = await callFunction('guru-buka-ulang', {
+        action: 'toggle_hasil',
+        ujian_id: ujianId,
+        hasil_dibuka: !currentHasilDibuka,
+      });
+      if (!r.ok) {
+        showAlert(alertEl, r.data.error ?? 'Gagal mengubah status ACC hasil.');
+        return;
+      }
+      showAlert(
+        alertEl,
+        !currentHasilDibuka ? 'Hasil ujian dibuka untuk siswa.' : 'Hasil ujian ditutup kembali.',
+        'success',
+      );
+      await loadPantauan();
+    });
     document.getElementById('btn-search-pantauan')!.addEventListener('click', loadPantauan);
     searchPantauan.addEventListener('input', loadPantauan);
     selectUjian.addEventListener('change', loadPantauan);
