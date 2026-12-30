@@ -76,6 +76,15 @@ a:hover {
   flex-shrink: 0;
 }
 
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border-light);
+}
+
 .nav-links {
   display: flex;
   align-items: center;

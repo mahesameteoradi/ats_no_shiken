@@ -17,7 +17,13 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title} — Sistem Ujian ATS</title>
-    <meta name="description" content="Sistem Ujian Berbasis Komputer JFT-Basic dan JLPT ATS" />
+    <meta name="description" content="Sistem Ujian Berbasis Komputer JFT-Basic dan JLPT Akatsuki Tourism School Indonesia" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta property="og:title" content={`${title} — Sistem Ujian ATS`} />
+    <meta property="og:site_name" content="Akatsuki Tourism School Indonesia — Sistem Ujian ATS" />
+    <meta property="og:image" content="/logo-akatsuki.jpg" />
   </head>
   <body data-supabase-url={supabaseUrl} data-supabase-anon={supabaseAnonKey}>
     {showNav && (
@@ -40,7 +46,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
                 </svg>
               </button>
               <a href="/" class="brand">
-                <span class="brand-seal" aria-hidden="true">試</span>
+                <img src="/logo-akatsuki.jpg" alt="Logo Akatsuki Tourism School" class="brand-logo" width="36" height="36" />
                 <span>Sistem Ujian ATS <span class="jp-sub">試験</span></span>
               </a>
             </div>
@@ -58,7 +64,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
         <aside id="nav-drawer" class="nav-drawer" aria-label="Menu Navigasi">
           <div class="drawer-header">
             <div class="row">
-              <span class="brand-seal" aria-hidden="true">試</span>
+              <img src="/logo-akatsuki.jpg" alt="Logo Akatsuki Tourism School" class="brand-logo" width="34" height="34" />
               <strong>Menu ATS</strong>
             </div>
             <button type="button" id="drawer-close-btn" class="menu-toggle-btn" aria-label="Tutup menu">
