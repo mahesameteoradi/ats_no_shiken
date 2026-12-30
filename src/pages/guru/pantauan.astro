@@ -23,9 +23,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT</button>
         </div>
 
-        <select id="select-ujian" class="select" style="max-width:380px;">
-          <option value="">-- Pilih Ujian --</option>
-        </select>
+        <div class="search-bar" style="flex:1;max-width:560px;justify-content:flex-end;">
+          <input id="search-pantauan" type="search" class="input" placeholder="Cari ID atau nama siswa..." style="max-width:240px;" />
+          <button type="button" id="btn-search-pantauan" class="btn btn-primary btn-sm">Cari</button>
+          <select id="select-ujian" class="select" style="max-width:280px;">
+            <option value="">-- Pilih Ujian --</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -101,6 +105,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     let activeJenis: 'JFT' | 'JLPT' = 'JFT';
     const alertEl = document.getElementById('pantauan-alert');
     const selectUjian = document.getElementById('select-ujian') as HTMLSelectElement;
+    const searchPantauan = document.getElementById('search-pantauan') as HTMLInputElement;
     const tbody = document.getElementById('pantauan-tbody')!;
     const titleEl = document.getElementById('pantauan-ujian-title')!;
     const summaryEl = document.getElementById('pantauan-summary')!;
@@ -142,7 +147,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       }
 
       titleEl.textContent = res.data.ujian.judul;
-      const rows = res.data.peserta ?? [];
+      const q = searchPantauan.value.trim().toLowerCase();
+      const rows = (res.data.peserta ?? []).filter(
+        (p) =>
+          !q ||
+          (p.pengguna?.login_id ?? '').toLowerCase().includes(q) ||
+          (p.pengguna?.nama ?? '').toLowerCase().includes(q),
+      );
       const serverNowMs = new Date(res.data.server_now).getTime();
 
       const counts = { belum_mulai: 0, mengerjakan: 0, selesai: 0, terkunci: 0 };
@@ -232,6 +243,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       reopenModal.classList.add('hidden');
     });
     document.getElementById('btn-refresh')!.addEventListener('click', loadPantauan);
+    document.getElementById('btn-search-pantauan')!.addEventListener('click', loadPantauan);
+    searchPantauan.addEventListener('input', loadPantauan);
     selectUjian.addEventListener('change', loadPantauan);
 
     const tabJft = document.getElementById('tab-jft')!;

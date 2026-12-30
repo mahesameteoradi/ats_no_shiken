@@ -14,6 +14,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     <div id="log-alert" class="alert hidden" role="alert"></div>
 
     <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Catatan Aktivitas</h2>
+        <div class="search-bar" style="flex:1;max-width:420px;">
+          <input id="search-log" type="search" class="input" placeholder="Cari pelaku, aksi, atau alasan..." />
+          <button type="button" id="btn-search-log" class="btn btn-primary btn-sm">Cari</button>
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -46,6 +53,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   if (user) {
     const alertEl = document.getElementById('log-alert');
     const tbody = document.getElementById('log-tbody')!;
+    const searchLog = document.getElementById('search-log') as HTMLInputElement;
     const res = await callFunction<{ logs: LogRow[]; akun: AkunRow[] }>('admin-kelola', {
       action: 'list_data',
     });
@@ -54,11 +62,26 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       showAlert(alertEl, res.data.error ?? 'Gagal memuat log.');
     } else {
       const akunMap = new Map((res.data.akun ?? []).map((a) => [a.id, `${a.nama} (${a.login_id})`]));
-      tbody.innerHTML = '';
-      const logs = res.data.logs ?? [];
-      if (logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada log.</td></tr>';
-      } else {
+      const allLogs = res.data.logs ?? [];
+
+      const renderLogs = () => {
+        const q = searchLog.value.trim().toLowerCase();
+        const logs = allLogs.filter((l) => {
+          const pelaku = l.pelaku_id ? (akunMap.get(l.pelaku_id) ?? l.pelaku_id) : '';
+          return (
+            !q ||
+            pelaku.toLowerCase().includes(q) ||
+            l.aksi.toLowerCase().includes(q) ||
+            (l.penyebab ?? '').toLowerCase().includes(q) ||
+            (l.alasan ?? '').toLowerCase().includes(q)
+          );
+        });
+
+        tbody.innerHTML = '';
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="muted">Tidak ada log yang cocok.</td></tr>';
+          return;
+        }
         for (const l of logs) {
           const tr = document.createElement('tr');
           const tdWaktu = document.createElement('td');
@@ -74,7 +97,11 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           tr.append(tdWaktu, tdPelaku, tdAksi, tdPenyebab, tdAlasan);
           tbody.appendChild(tr);
         }
-      }
+      };
+
+      searchLog.addEventListener('input', renderLogs);
+      document.getElementById('btn-search-log')!.addEventListener('click', renderLogs);
+      renderLogs();
     }
   }
 </script>

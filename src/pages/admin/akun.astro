@@ -68,24 +68,24 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     </div>
 
     <div class="card">
-      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Daftar Akun</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Nama</th>
-              <th>Peran</th>
-              <th>Kelas</th>
-              <th>Status</th>
-              <th>Wajib Ganti PIN</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="akun-tbody">
-            <tr><td colspan="7" class="muted">Memuat data...</td></tr>
-          </tbody>
-        </table>
+      <div class="card-header">
+        <h2 class="card-title">Daftar Akun</h2>
+        <div class="search-bar" style="flex:1;max-width:640px;">
+          <input id="search-akun" type="search" class="input" placeholder="Cari ID atau nama..." />
+          <select id="filter-peran" class="select" style="width:auto;min-width:130px;" aria-label="Filter Peran">
+            <option value="">Semua Peran</option>
+            <option value="siswa">Siswa</option>
+            <option value="guru">Guru</option>
+            <option value="admin">Admin</option>
+          </select>
+          <select id="filter-kelas" class="select" style="width:auto;min-width:150px;" aria-label="Filter Kelas">
+            <option value="">Semua Kelas</option>
+          </select>
+          <button type="button" id="btn-search-akun" class="btn btn-primary btn-sm">Cari</button>
+        </div>
+      </div>
+      <div id="akun-grid" class="list-grid">
+        <p class="muted" style="margin:0;">Memuat data...</p>
       </div>
     </div>
   </div>
@@ -163,7 +163,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   const user = await requirePageAuth(['admin']);
   if (user) {
     const alertEl = document.getElementById('akun-alert');
-    const tbody = document.getElementById('akun-tbody')!;
+    const akunGrid = document.getElementById('akun-grid')!;
+    const searchInput = document.getElementById('search-akun') as HTMLInputElement;
+    const filterPeran = document.getElementById('filter-peran') as HTMLSelectElement;
+    const filterKelas = document.getElementById('filter-kelas') as HTMLSelectElement;
     const kelasSelect = document.getElementById('new_kelas_id') as HTMLSelectElement;
     const peranSelect = document.getElementById('new_peran') as HTMLSelectElement;
     const kelasWrap = document.getElementById('new_kelas_wrap')!;
@@ -185,57 +188,67 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     });
 
     let kelasList: KelasRow[] = [];
+    let allAkun: AkunRow[] = [];
 
-    async function loadData() {
-      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
-        action: 'list_data',
-      });
-      if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
-        return;
-      }
-
-      kelasList = res.data.kelas ?? [];
-      kelasSelect.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
-      eaKelas.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
-      for (const k of kelasList) {
-        const opt = document.createElement('option');
-        opt.value = k.id;
-        opt.textContent = k.nama;
-        kelasSelect.appendChild(opt);
-        eaKelas.appendChild(opt.cloneNode(true));
-      }
-
+    function renderAkunGrid() {
+      const q = searchInput.value.trim().toLowerCase();
+      const peranF = filterPeran.value;
+      const kelasF = filterKelas.value;
       const kelasMap = new Map(kelasList.map((k) => [k.id, k.nama]));
-      tbody.innerHTML = '';
-      const akunList = res.data.akun ?? [];
-      if (akunList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="muted">Belum ada akun.</td></tr>';
+
+      const filtered = allAkun.filter((a) => {
+        if (peranF && a.peran !== peranF) return false;
+        if (kelasF && a.kelas_id !== kelasF) return false;
+        if (q && !a.login_id.toLowerCase().includes(q) && !a.nama.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      akunGrid.innerHTML = '';
+      if (filtered.length === 0) {
+        akunGrid.innerHTML = '<p class="muted" style="margin:0;">Tidak ada akun yang cocok.</p>';
         return;
       }
 
-      for (const a of akunList) {
-        const tr = document.createElement('tr');
+      for (const a of filtered) {
+        const card = document.createElement('div');
+        card.className = 'grid-card';
 
-        const tdId = document.createElement('td');
-        tdId.textContent = a.login_id;
-        const tdNama = document.createElement('td');
-        tdNama.textContent = a.nama;
-        const tdPeran = document.createElement('td');
-        tdPeran.textContent = a.peran;
-        const tdKelas = document.createElement('td');
-        tdKelas.textContent = a.kelas_id ? (kelasMap.get(a.kelas_id) ?? '-') : '-';
+        const top = document.createElement('div');
+        const title = document.createElement('div');
+        title.style.fontWeight = '700';
+        title.textContent = a.nama;
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        sub.textContent = `ID: ${a.login_id}`;
+        top.append(title, sub);
 
-        const tdStatus = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = a.aktif ? 'badge badge-ok' : 'badge badge-danger';
-        badge.textContent = a.aktif ? 'Aktif' : 'Nonaktif';
-        tdStatus.appendChild(badge);
+        const meta = document.createElement('div');
+        meta.className = 'grid-card-meta';
 
-        const tdPin = document.createElement('td');
-        tdPin.textContent = a.wajib_ganti_pin ? 'Ya' : 'Tidak';
+        const bPeran = document.createElement('span');
+        bPeran.className = 'badge';
+        bPeran.textContent = `Peran: ${a.peran}`;
+        meta.appendChild(bPeran);
 
-        const tdAksi = document.createElement('td');
+        if (a.peran === 'siswa') {
+          const bKelas = document.createElement('span');
+          bKelas.className = 'badge';
+          bKelas.textContent = `Kelas: ${a.kelas_id ? (kelasMap.get(a.kelas_id) ?? '-') : 'Belum ada'}`;
+          meta.appendChild(bKelas);
+        }
+
+        const bStatus = document.createElement('span');
+        bStatus.className = a.aktif ? 'badge badge-ok' : 'badge badge-danger';
+        bStatus.textContent = a.aktif ? 'Aktif' : 'Nonaktif';
+        meta.appendChild(bStatus);
+
+        if (a.wajib_ganti_pin) {
+          const bPin = document.createElement('span');
+          bPin.className = 'badge badge-warn';
+          bPin.textContent = 'Wajib Ganti PIN';
+          meta.appendChild(bPin);
+        }
+
         const rowDiv = document.createElement('div');
         rowDiv.className = 'row';
 
@@ -296,11 +309,40 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         });
 
         rowDiv.append(btnEdit, btnReset, btnToggle);
-        tdAksi.appendChild(rowDiv);
-
-        tr.append(tdId, tdNama, tdPeran, tdKelas, tdStatus, tdPin, tdAksi);
-        tbody.appendChild(tr);
+        card.append(top, meta, rowDiv);
+        akunGrid.appendChild(card);
       }
+    }
+
+    searchInput.addEventListener('input', renderAkunGrid);
+    filterPeran.addEventListener('change', renderAkunGrid);
+    filterKelas.addEventListener('change', renderAkunGrid);
+    document.getElementById('btn-search-akun')!.addEventListener('click', renderAkunGrid);
+
+    async function loadData() {
+      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
+        action: 'list_data',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+
+      kelasList = res.data.kelas ?? [];
+      kelasSelect.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
+      eaKelas.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
+      filterKelas.innerHTML = '<option value="">Semua Kelas</option>';
+      for (const k of kelasList) {
+        const opt = document.createElement('option');
+        opt.value = k.id;
+        opt.textContent = k.nama;
+        kelasSelect.appendChild(opt);
+        eaKelas.appendChild(opt.cloneNode(true));
+        filterKelas.appendChild(opt.cloneNode(true));
+      }
+
+      allAkun = res.data.akun ?? [];
+      renderAkunGrid();
     }
 
     const form = document.getElementById('create-akun-form') as HTMLFormElement;

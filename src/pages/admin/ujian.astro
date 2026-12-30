@@ -13,6 +13,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
     <div id="admin-ujian-alert" class="alert hidden" role="alert"></div>
 
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="search-bar">
+        <input id="search-admin-ujian" type="search" class="input" placeholder="Cari nama siswa, kelas, atau judul ujian..." />
+        <button type="button" id="btn-search-admin-ujian" class="btn btn-primary btn-sm">Cari</button>
+      </div>
+    </div>
+
     <div class="card">
       <h2 class="card-title" style="margin-bottom:0.85rem;">Peserta Sedang Terkunci</h2>
       <div class="table-wrap">
@@ -80,17 +87,19 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const alertEl = document.getElementById('admin-ujian-alert');
     const lockedBody = document.getElementById('locked-tbody')!;
     const aturanBody = document.getElementById('aturan-tbody')!;
+    const searchInput = document.getElementById('search-admin-ujian') as HTMLInputElement;
+    let allUjian: UjianRow[] = [];
+    let allLocked: LockedRow[] = [];
 
-    async function loadAll() {
-      const res = await callFunction<{ ujian: UjianRow[]; terkunci: LockedRow[] }>('admin-ujian', {
-        action: 'list',
-      });
-      if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
-        return;
-      }
-
-      const locked = res.data.terkunci ?? [];
+    function renderTables() {
+      const q = searchInput.value.trim().toLowerCase();
+      const locked = allLocked.filter(
+        (l) =>
+          !q ||
+          (l.pengguna?.nama ?? '').toLowerCase().includes(q) ||
+          (l.pengguna?.login_id ?? '').toLowerCase().includes(q) ||
+          (l.cbt_ujian?.judul ?? '').toLowerCase().includes(q),
+      );
       lockedBody.innerHTML = '';
       if (locked.length === 0) {
         lockedBody.innerHTML = '<tr><td colspan="4" class="muted">Tidak ada peserta terkunci.</td></tr>';
@@ -135,7 +144,12 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         }
       }
 
-      const ujianList = res.data.ujian ?? [];
+      const ujianList = allUjian.filter(
+        (u) =>
+          !q ||
+          u.judul.toLowerCase().includes(q) ||
+          (u.kelas?.nama ?? '').toLowerCase().includes(q),
+      );
       aturanBody.innerHTML = '';
       if (ujianList.length === 0) {
         aturanBody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada ujian.</td></tr>';
@@ -186,6 +200,22 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           aturanBody.appendChild(tr);
         }
       }
+    }
+
+    searchInput.addEventListener('input', renderTables);
+    document.getElementById('btn-search-admin-ujian')!.addEventListener('click', renderTables);
+
+    async function loadAll() {
+      const res = await callFunction<{ ujian: UjianRow[]; terkunci: LockedRow[] }>('admin-ujian', {
+        action: 'list',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+      allLocked = res.data.terkunci ?? [];
+      allUjian = res.data.ujian ?? [];
+      renderTables();
     }
 
     await loadAll();

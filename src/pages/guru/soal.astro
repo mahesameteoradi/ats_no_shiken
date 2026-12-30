@@ -29,6 +29,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         </div>
 
         <div class="row">
+          <div class="search-bar">
+            <input id="search-soal" type="search" class="input" placeholder="Cari teks soal..." style="min-width:170px;" />
+            <button type="button" id="btn-search-soal" class="btn btn-primary btn-sm">Cari</button>
+          </div>
           <div id="filter-level-wrap" class="hidden">
             <select id="filter-level" class="select" aria-label="Filter Level JLPT">
               <option value="">Semua Level</option>
@@ -186,6 +190,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const filterLevelWrap = document.getElementById('filter-level-wrap')!;
     const filterLevel = document.getElementById('filter-level') as HTMLSelectElement;
     const filterBagian = document.getElementById('filter-bagian') as HTMLSelectElement;
+    const searchSoal = document.getElementById('search-soal') as HTMLInputElement;
 
     const formCard = document.getElementById('soal-form-card')!;
     const formTitle = document.getElementById('form-title')!;
@@ -424,10 +429,18 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       }
 
       currentSoalList = res.data.soal ?? [];
-      soalListEl.innerHTML = '';
+      renderSoalList();
+    }
 
-      if (currentSoalList.length === 0) {
-        soalListEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Belum ada soal untuk filter ini.</p></div>';
+    function renderSoalList() {
+      const q = searchSoal.value.trim().toLowerCase();
+      const filtered = currentSoalList.filter(
+        (s) => !q || s.teks_soal.toLowerCase().includes(q) || (s.pembahasan ?? '').toLowerCase().includes(q),
+      );
+
+      soalListEl.innerHTML = '';
+      if (filtered.length === 0) {
+        soalListEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Belum ada soal yang cocok.</p></div>';
         return;
       }
 
@@ -435,7 +448,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         BAGIAN_MAP[activeJenis].map((b) => [b.id, b.label]),
       );
 
-      for (const s of currentSoalList) {
+      for (const s of filtered) {
         const card = document.createElement('div');
         card.className = 'card';
 
@@ -613,6 +626,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     tabJlpt.addEventListener('click', () => switchJenis('JLPT'));
     filterLevel.addEventListener('change', loadSoal);
     filterBagian.addEventListener('change', loadSoal);
+    searchSoal.addEventListener('input', renderSoalList);
+    document.getElementById('btn-search-soal')!.addEventListener('click', renderSoalList);
 
     populateBagianSelects();
     renderOpsiBuilder();

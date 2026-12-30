@@ -23,7 +23,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true">JFT-Basic</button>
           <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT (N5–N1)</button>
         </div>
-        <span class="muted">Semua jadwal menggunakan zona waktu <strong>WITA (UTC+8)</strong>.</span>
+        <div class="search-bar" style="flex:1;max-width:420px;">
+          <input id="search-ujian" type="search" class="input" placeholder="Cari judul ujian..." />
+          <button type="button" id="btn-search-ujian" class="btn btn-primary btn-sm">Cari</button>
+        </div>
       </div>
     </div>
 
@@ -275,6 +278,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const alertEl = document.getElementById('ujian-alert');
     const tabJft = document.getElementById('tab-jft')!;
     const tabJlpt = document.getElementById('tab-jlpt')!;
+    const searchUjian = document.getElementById('search-ujian') as HTMLInputElement;
     const ujianListEl = document.getElementById('ujian-list')!;
     const formCard = document.getElementById('ujian-form-card')!;
     const formTitle = document.getElementById('ujian-form-title')!;
@@ -515,7 +519,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       }
 
       const kelasMap = new Map(kelasList.map((k) => [k.id, k.nama]));
-      const rows = res.data.ujian ?? [];
+      const q = searchUjian.value.trim().toLowerCase();
+      const rows = (res.data.ujian ?? []).filter(
+        (u) => !q || u.judul.toLowerCase().includes(q) || (kelasMap.get(u.kelas_id) ?? '').toLowerCase().includes(q),
+      );
       ujianListEl.innerHTML = '';
 
       if (rows.length === 0) {
@@ -852,6 +859,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 
     tabJft.addEventListener('click', () => switchTab('JFT'));
     tabJlpt.addEventListener('click', () => switchTab('JLPT'));
+    searchUjian.addEventListener('input', loadUjianList);
+    document.getElementById('btn-search-ujian')!.addEventListener('click', loadUjianList);
 
     await loadUjianList();
   }

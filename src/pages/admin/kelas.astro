@@ -37,22 +37,15 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     </div>
 
     <div class="card">
-      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Daftar Kelas</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Nama Kelas</th>
-              <th>Keterangan</th>
-              <th>Guru Pengampu</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="kelas-tbody">
-            <tr><td colspan="5" class="muted">Memuat data...</td></tr>
-          </tbody>
-        </table>
+      <div class="card-header">
+        <h2 class="card-title">Daftar Kelas</h2>
+        <div class="search-bar" style="flex:1;max-width:420px;">
+          <input id="search-kelas" type="search" class="input" placeholder="Cari nama kelas atau guru..." />
+          <button type="button" id="btn-search-kelas" class="btn btn-primary btn-sm">Cari</button>
+        </div>
+      </div>
+      <div id="kelas-grid" class="list-grid">
+        <p class="muted" style="margin:0;">Memuat data...</p>
       </div>
     </div>
   </div>
@@ -98,7 +91,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   const user = await requirePageAuth(['admin']);
   if (user) {
     const alertEl = document.getElementById('kelas-alert');
-    const tbody = document.getElementById('kelas-tbody')!;
+    const kelasGrid = document.getElementById('kelas-grid')!;
+    const searchKelas = document.getElementById('search-kelas') as HTMLInputElement;
     const guruSelect = document.getElementById('kelas_guru') as HTMLSelectElement;
     const ekModal = document.getElementById('edit-kelas-modal')!;
     const ekForm = document.getElementById('edit-kelas-form') as HTMLFormElement;
@@ -108,51 +102,50 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const ekKet = document.getElementById('ek_ket') as HTMLInputElement;
     const ekGuru = document.getElementById('ek_guru') as HTMLSelectElement;
 
-    async function loadData() {
-      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
-        action: 'list_data',
+    let allKelas: KelasRow[] = [];
+    let guruMap = new Map<string, string>();
+
+    function renderKelasGrid() {
+      const q = searchKelas.value.trim().toLowerCase();
+      const filtered = allKelas.filter((k) => {
+        const gName = k.guru_id ? (guruMap.get(k.guru_id) ?? '') : '';
+        return (
+          !q ||
+          k.nama.toLowerCase().includes(q) ||
+          (k.keterangan ?? '').toLowerCase().includes(q) ||
+          gName.toLowerCase().includes(q)
+        );
       });
-      if (!res.ok) {
-        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+
+      kelasGrid.innerHTML = '';
+      if (filtered.length === 0) {
+        kelasGrid.innerHTML = '<p class="muted" style="margin:0;">Tidak ada kelas yang cocok.</p>';
         return;
       }
 
-      const gurus = (res.data.akun ?? []).filter((a) => a.peran === 'guru');
-      const guruMap = new Map(gurus.map((g) => [g.id, `${g.nama} (${g.login_id})`]));
+      for (const k of filtered) {
+        const card = document.createElement('div');
+        card.className = 'grid-card';
 
-      guruSelect.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
-      ekGuru.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
-      for (const g of gurus) {
-        const opt = document.createElement('option');
-        opt.value = g.id;
-        opt.textContent = `${g.nama} (${g.login_id})`;
-        guruSelect.appendChild(opt);
-        ekGuru.appendChild(opt.cloneNode(true));
-      }
+        const top = document.createElement('div');
+        const title = document.createElement('div');
+        title.style.fontWeight = '700';
+        title.textContent = k.nama;
+        const ket = document.createElement('div');
+        ket.className = 'muted';
+        ket.textContent = k.keterangan || 'Tanpa keterangan';
+        top.append(title, ket);
 
-      tbody.innerHTML = '';
-      const kelasList = res.data.kelas ?? [];
-      if (kelasList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada kelas.</td></tr>';
-        return;
-      }
+        const meta = document.createElement('div');
+        meta.className = 'grid-card-meta';
+        const bGuru = document.createElement('span');
+        bGuru.className = 'badge';
+        bGuru.textContent = `Guru: ${k.guru_id ? (guruMap.get(k.guru_id) ?? '-') : 'Belum ada'}`;
+        const bStatus = document.createElement('span');
+        bStatus.className = k.aktif ? 'badge badge-ok' : 'badge badge-danger';
+        bStatus.textContent = k.aktif ? 'Aktif' : 'Nonaktif';
+        meta.append(bGuru, bStatus);
 
-      for (const k of kelasList) {
-        const tr = document.createElement('tr');
-        const tdNama = document.createElement('td');
-        tdNama.textContent = k.nama;
-        const tdKet = document.createElement('td');
-        tdKet.textContent = k.keterangan || '-';
-        const tdGuru = document.createElement('td');
-        tdGuru.textContent = k.guru_id ? (guruMap.get(k.guru_id) ?? '-') : '-';
-
-        const tdStatus = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = k.aktif ? 'badge badge-ok' : 'badge badge-danger';
-        badge.textContent = k.aktif ? 'Aktif' : 'Nonaktif';
-        tdStatus.appendChild(badge);
-
-        const tdAksi = document.createElement('td');
         const rowDiv = document.createElement('div');
         rowDiv.className = 'row';
 
@@ -190,11 +183,38 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
           await loadData();
         });
         rowDiv.append(btnEdit, btnToggle);
-        tdAksi.appendChild(rowDiv);
-
-        tr.append(tdNama, tdKet, tdGuru, tdStatus, tdAksi);
-        tbody.appendChild(tr);
+        card.append(top, meta, rowDiv);
+        kelasGrid.appendChild(card);
       }
+    }
+
+    searchKelas.addEventListener('input', renderKelasGrid);
+    document.getElementById('btn-search-kelas')!.addEventListener('click', renderKelasGrid);
+
+    async function loadData() {
+      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
+        action: 'list_data',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+
+      const gurus = (res.data.akun ?? []).filter((a) => a.peran === 'guru');
+      guruMap = new Map(gurus.map((g) => [g.id, `${g.nama} (${g.login_id})`]));
+
+      guruSelect.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
+      ekGuru.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
+      for (const g of gurus) {
+        const opt = document.createElement('option');
+        opt.value = g.id;
+        opt.textContent = `${g.nama} (${g.login_id})`;
+        guruSelect.appendChild(opt);
+        ekGuru.appendChild(opt.cloneNode(true));
+      }
+
+      allKelas = res.data.kelas ?? [];
+      renderKelasGrid();
     }
 
     document.getElementById('btn-ek-cancel')!.addEventListener('click', () => {
