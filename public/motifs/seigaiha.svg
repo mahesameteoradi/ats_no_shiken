@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 80 40">
+  <g fill="none" stroke="#1B2432" stroke-opacity="0.06" stroke-width="1.2">
+    <path d="M0 40a40 40 0 0 1 80 0"/>
+    <path d="M10 40a30 30 0 0 1 60 0"/>
+    <path d="M20 40a20 20 0 0 1 40 0"/>
+    <path d="M30 40a10 10 0 0 1 20 0"/>
+    <path d="M-40 40a40 40 0 0 1 80 0"/>
+    <path d="M-30 40a30 30 0 0 1 60 0"/>
+    <path d="M-20 40a20 20 0 0 1 40 0"/>
+    <path d="M-10 40a10 10 0 0 1 20 0"/>
+    <path d="M40 40a40 40 0 0 1 80 0"/>
+    <path d="M50 40a30 30 0 0 1 60 0"/>
+    <path d="M60 40a20 20 0 0 1 40 0"/>
+    <path d="M70 40a10 10 0 0 1 20 0"/>
+  </g>
+</svg>

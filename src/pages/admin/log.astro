@@ -1,0 +1,80 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Log Aktivitas — Admin">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Log Aktivitas <span class="jp-sub">記録</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">100 catatan terbaru (waktu WITA).</p>
+      </div>
+      <a href="/admin" class="btn btn-outline">Kembali ke Panel</a>
+    </div>
+
+    <div id="log-alert" class="alert hidden" role="alert"></div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu (WITA)</th>
+              <th>Pelaku</th>
+              <th>Aksi</th>
+              <th>Penyebab</th>
+              <th>Alasan</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody">
+            <tr><td colspan="5" class="muted">Memuat log...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { formatWita, showAlert } from '@/scripts/ui-utils';
+
+  interface LogRow { id: string; waktu: string; pelaku_id: string | null; aksi: string; penyebab: string | null; alasan: string | null; }
+  interface AkunRow { id: string; login_id: string; nama: string; }
+
+  const user = await requirePageAuth(['admin']);
+  if (user) {
+    const alertEl = document.getElementById('log-alert');
+    const tbody = document.getElementById('log-tbody')!;
+    const res = await callFunction<{ logs: LogRow[]; akun: AkunRow[] }>('admin-kelola', {
+      action: 'list_data',
+    });
+
+    if (!res.ok) {
+      showAlert(alertEl, res.data.error ?? 'Gagal memuat log.');
+    } else {
+      const akunMap = new Map((res.data.akun ?? []).map((a) => [a.id, `${a.nama} (${a.login_id})`]));
+      tbody.innerHTML = '';
+      const logs = res.data.logs ?? [];
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada log.</td></tr>';
+      } else {
+        for (const l of logs) {
+          const tr = document.createElement('tr');
+          const tdWaktu = document.createElement('td');
+          tdWaktu.textContent = formatWita(l.waktu);
+          const tdPelaku = document.createElement('td');
+          tdPelaku.textContent = l.pelaku_id ? (akunMap.get(l.pelaku_id) ?? l.pelaku_id) : '-';
+          const tdAksi = document.createElement('td');
+          tdAksi.textContent = l.aksi;
+          const tdPenyebab = document.createElement('td');
+          tdPenyebab.textContent = l.penyebab ?? '-';
+          const tdAlasan = document.createElement('td');
+          tdAlasan.textContent = l.alasan ?? '-';
+          tr.append(tdWaktu, tdPelaku, tdAksi, tdPenyebab, tdAlasan);
+          tbody.appendChild(tr);
+        }
+      }
+    }
+  }
+</script>

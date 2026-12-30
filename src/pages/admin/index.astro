@@ -1,0 +1,41 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Dashboard Admin">
+  <div class="container">
+    <h1 class="page-title">Panel Admin <span class="jp-sub">管理者</span></h1>
+    <p class="page-subtitle">Kelola akun, kelas, pengaturan ujian, dan log sistem.</p>
+
+    <div class="grid-2">
+      <a href="/admin/akun" class="card">
+        <h2 style="margin:0 0 0.35rem;font-size:1.1rem;">Kelola Akun</h2>
+        <p class="muted" style="margin:0;">Buat akun siswa, guru, atau admin, ubah peran, nonaktifkan, dan reset PIN.</p>
+      </a>
+
+      <a href="/admin/kelas" class="card">
+        <h2 style="margin:0 0 0.35rem;font-size:1.1rem;">Kelola Kelas</h2>
+        <p class="muted" style="margin:0;">Tambah kelas dan tetapkan guru pengampu.</p>
+      </a>
+
+      <a href="/admin/log" class="card">
+        <h2 style="margin:0 0 0.35rem;font-size:1.1rem;">Log Aktivitas</h2>
+        <p class="muted" style="margin:0;">Pantau login gagal, penguncian akun, dan aktivitas sistem.</p>
+      </a>
+
+      <a href="/admin/ujian" class="card">
+        <h2 style="margin:0 0 0.35rem;font-size:1.1rem;">Aturan Keluar & Penguncian</h2>
+        <p class="muted" style="margin:0;">Matikan aturan keluar per ujian dan batalkan penguncian siswa dengan alasan tercatat.</p>
+      </a>
+
+      <a href="/admin/rekap" class="card">
+        <h2 style="margin:0 0 0.35rem;font-size:1.1rem;">Rekap Nilai & CSV</h2>
+        <p class="muted" style="margin:0;">Pantau rekap nilai seluruh kelas (JFT & JLPT terpisah) dan unduh CSV.</p>
+      </a>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { requirePageAuth } from '@/scripts/auth';
+  await requirePageAuth(['admin']);
+</script>

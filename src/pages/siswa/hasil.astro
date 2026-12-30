@@ -1,0 +1,151 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Hasil Ujian — Siswa">
+  <div class="container" style="max-width:860px;">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Hasil Ujian <span class="jp-sub">試験結果</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Ringkasan nilai, status kelulusan, dan rincian per bagian.</p>
+      </div>
+      <a href="/siswa" class="btn btn-outline">Kembali ke Daftar Ujian</a>
+    </div>
+
+    <div id="hasil-alert" class="alert hidden" role="alert"></div>
+
+    <div id="hasil-card" class="card anim-fade-up hidden">
+      <div class="row-between" style="align-items:flex-start;">
+        <div>
+          <h2 class="card-title" id="h-judul" style="font-size:1.25rem;"></h2>
+          <p class="muted" id="h-meta" style="margin:0.25rem 0 0;"></p>
+        </div>
+        <img id="h-stamp" src="/motifs/goukaku.svg" alt="Cap Lulus 合格" width="88" height="88" class="hidden" />
+      </div>
+
+      <div class="stat-strip" style="margin:1.1rem 0;">
+        <span>Skor Total: <strong id="h-skor" style="font-size:1.15rem;"></strong></span>
+        <span>Nilai Lulus: <strong id="h-lulus-min"></strong></span>
+        <span>Status: <strong id="h-status-lulus"></strong></span>
+        <span>Cara Berakhir: <strong id="h-cara"></strong></span>
+      </div>
+
+      <h3 style="margin:0 0 0.6rem;font-size:1rem;">Rincian per Bagian</h3>
+      <div id="h-bagian-grid" class="grid-2"></div>
+    </div>
+
+    <div id="pembahasan-wrap" class="form-grid hidden" style="margin-top:1rem;">
+      <h2 class="card-title">Pembahasan Soal</h2>
+      <div id="pembahasan-list" class="form-grid"></div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { BAGIAN_LABELS } from '@/scripts/exam-client';
+  import { formatWita, showAlert } from '@/scripts/ui-utils';
+
+  const user = await requirePageAuth(['siswa']);
+  if (user) {
+    const params = new URLSearchParams(window.location.search);
+    const ujianId = params.get('id');
+    const alertEl = document.getElementById('hasil-alert');
+    const card = document.getElementById('hasil-card')!;
+
+    if (!ujianId) {
+      showAlert(alertEl, 'ID ujian tidak ditemukan.');
+    } else {
+      const res = await callFunction<{
+        ujian: { judul: string; jenis: string; level: string | null; nilai_lulus: number; tampilkan_pembahasan: boolean; sudah_tutup: boolean };
+        peserta: { status: string; cara_berakhir: string | null; selesai_pada: string | null; skor_total: number | null; skor_bagian: Record<string, number> | null; lulus: boolean | null };
+        pembahasan: Array<{ urutan: number; bagian: string; teks_soal: string; opsi: Array<{ id: string; teks: string }>; kunci_opsi_id: string; jawaban_siswa: string | null; nilai: number; pembahasan: string | null }> | null;
+      }>('ujian-hasil', { ujian_id: ujianId });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat hasil ujian.');
+      } else {
+        const { ujian: u, peserta: p, pembahasan } = res.data;
+        card.classList.remove('hidden');
+
+        document.getElementById('h-judul')!.textContent = u.judul;
+        document.getElementById('h-meta')!.textContent = `${u.jenis}${u.level ? ` ${u.level}` : ''} • Selesai: ${formatWita(p.selesai_pada)}`;
+        document.getElementById('h-skor')!.textContent = String(p.skor_total ?? 0);
+        document.getElementById('h-lulus-min')!.textContent = String(u.nilai_lulus);
+
+        const statusEl = document.getElementById('h-status-lulus')!;
+        if (p.lulus) {
+          statusEl.textContent = 'LULUS (合格)';
+          statusEl.style.color = 'var(--accent-matcha)';
+          document.getElementById('h-stamp')!.classList.remove('hidden');
+        } else {
+          statusEl.textContent = 'Belum Lulus';
+          statusEl.style.color = 'var(--accent-shuiro)';
+        }
+
+        const caraMap: Record<string, string> = {
+          selesai: 'Menekan Selesai',
+          waktu_habis: 'Waktu Habis',
+          keluar: 'Keluar / Terkunci',
+        };
+        document.getElementById('h-cara')!.textContent = p.cara_berakhir ? (caraMap[p.cara_berakhir] ?? p.cara_berakhir) : '-';
+
+        const bagGrid = document.getElementById('h-bagian-grid')!;
+        bagGrid.innerHTML = '';
+        for (const [key, val] of Object.entries(p.skor_bagian ?? {})) {
+          const info = BAGIAN_LABELS[key] ?? { id: key, jp: '' };
+          const box = document.createElement('div');
+          box.className = 'section-box';
+          const lbl = document.createElement('div');
+          lbl.className = 'muted';
+          lbl.textContent = `${info.id} ${info.jp ? `(${info.jp})` : ''}`;
+          const num = document.createElement('div');
+          num.style.fontSize = '1.2rem';
+          num.style.fontWeight = '700';
+          num.textContent = String(val);
+          box.append(lbl, num);
+          bagGrid.appendChild(box);
+        }
+
+        if (pembahasan && pembahasan.length > 0) {
+          const wrap = document.getElementById('pembahasan-wrap')!;
+          const list = document.getElementById('pembahasan-list')!;
+          wrap.classList.remove('hidden');
+          for (const item of pembahasan) {
+            const c = document.createElement('div');
+            c.className = 'card';
+            const benar = item.jawaban_siswa === item.kunci_opsi_id;
+
+            const h = document.createElement('div');
+            h.className = 'card-header';
+            const t = document.createElement('strong');
+            t.textContent = `Soal ${item.urutan} (${BAGIAN_LABELS[item.bagian]?.id ?? item.bagian})`;
+            const b = document.createElement('span');
+            b.className = benar ? 'badge badge-ok' : 'badge badge-danger';
+            b.textContent = benar ? `Benar (+${item.nilai})` : 'Salah / Kosong';
+            h.append(t, b);
+
+            const qP = document.createElement('p');
+            qP.style.whiteSpace = 'pre-wrap';
+            qP.textContent = item.teks_soal;
+
+            const jInfo = document.createElement('div');
+            jInfo.className = 'muted';
+            jInfo.textContent = `Jawaban Anda: ${item.jawaban_siswa ?? 'Kosong'} | Kunci: ${item.kunci_opsi_id}`;
+
+            c.append(h, qP, jInfo);
+            if (item.pembahasan) {
+              const pBox = document.createElement('div');
+              pBox.className = 'alert';
+              pBox.style.marginTop = '0.65rem';
+              pBox.style.marginBottom = '0';
+              pBox.textContent = `Pembahasan: ${item.pembahasan}`;
+              c.appendChild(pBox);
+            }
+            list.appendChild(c);
+          }
+        }
+      }
+    }
+  }
+</script>

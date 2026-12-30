@@ -1,0 +1,455 @@
+---
+import ExamLayout from '@/layouts/ExamLayout.astro';
+---
+<ExamLayout title="Pengerjaan Ujian">
+  <!-- Bar Atas -->
+  <header class="exam-topbar">
+    <div>
+      <span class="exam-section-title" id="top-section-id">Memuat...</span>
+      <span class="exam-section-jp" id="top-section-jp"></span>
+    </div>
+
+    <div class="exam-top-controls">
+      <button type="button" id="btn-font-dec" class="exam-top-btn" aria-label="Perkecil huruf">A-</button>
+      <button type="button" id="btn-font-inc" class="exam-top-btn" aria-label="Perbesar huruf">A+</button>
+      <div class="exam-timer" id="exam-timer" aria-live="polite">--:--</div>
+      <button type="button" id="btn-finish-open" class="exam-top-btn exam-finish-btn">Selesai</button>
+    </div>
+  </header>
+
+  <!-- Bar Status Koneksi -->
+  <div class="exam-status-bar">
+    <span id="exam-title-label" class="muted">Menyiapkan lembar ujian...</span>
+    <span id="conn-status" class="badge badge-ok">Tersambung</span>
+  </div>
+
+  <!-- Area Kerja Utama -->
+  <div class="exam-workspace">
+    <!-- Panel Nomor Soal (kiri di laptop/tablet, bawah di HP) -->
+    <aside class="exam-nav-panel" aria-label="Daftar Nomor Soal">
+      <div class="row-between">
+        <strong style="font-size:0.9rem;">Nomor Soal</strong>
+        <span class="muted" id="answered-summary">0 / 0</span>
+      </div>
+      <div class="exam-nav-grid" id="nav-grid"></div>
+      <div class="muted" style="margin-top:0.75rem;font-size:0.78rem;">
+        ✓ Dijawab &nbsp; ? Ragu-ragu &nbsp; • Belum
+      </div>
+    </aside>
+
+    <!-- Kartu Soal di Tengah -->
+    <section class="exam-question-card" aria-live="polite">
+      <div class="row-between" style="margin-bottom:0.85rem;">
+        <strong id="q-number-label">Soal 1</strong>
+        <button type="button" id="btn-ragu" class="btn btn-outline btn-sm">? Tandai Ragu-ragu</button>
+      </div>
+
+      <p class="exam-q-text" id="q-text"></p>
+
+      <div id="q-media-wrap" style="margin-bottom:1rem;"></div>
+
+      <div class="exam-opsi-list" id="q-opsi-list"></div>
+    </section>
+  </div>
+
+  <!-- Bar Navigasi Bawah -->
+  <footer class="exam-bottom-bar">
+    <div class="exam-bottom-inner">
+      <button type="button" id="btn-prev" class="btn btn-outline">Kembali</button>
+      <span class="muted" id="bottom-progress">1 / 1</span>
+      <button type="button" id="btn-next" class="btn btn-primary">Lanjut</button>
+    </div>
+  </footer>
+
+  <!-- Pop-up Konfirmasi Selesai -->
+  <div id="finish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="finish-title">
+    <div class="modal-panel" style="max-width:440px;">
+      <h2 class="card-title" id="finish-title" style="margin-bottom:0.5rem;">Kumpulkan Ujian?</h2>
+      <p id="finish-summary" style="margin:0 0 1rem;"></p>
+      <div class="row-between">
+        <button type="button" id="btn-finish-cancel" class="btn btn-outline">Batal</button>
+        <button type="button" id="btn-finish-confirm" class="btn btn-danger">Ya, Kumpulkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pop-up Peringatan Tombol Kembali -->
+  <div id="exit-warn-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exit-warn-title">
+    <div class="modal-panel" style="max-width:440px;">
+      <h2 class="card-title" id="exit-warn-title" style="margin-bottom:0.5rem;">Keluar dari Ujian?</h2>
+      <p style="margin:0 0 1rem;">Jika Anda keluar sekarang, jawaban dikumpulkan dan ujian akan <strong>terkunci</strong>.</p>
+      <div class="row-between">
+        <button type="button" id="btn-exit-cancel" class="btn btn-primary">Batal (Lanjut Ujian)</button>
+        <button type="button" id="btn-exit-confirm" class="btn btn-danger">Keluar</button>
+      </div>
+    </div>
+  </div>
+</ExamLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import {
+    BAGIAN_LABELS,
+    formatCountdown,
+    OfflineSaveQueue,
+    type ExamAnswerState,
+    type ExamQuestion,
+  } from '@/scripts/exam-client';
+  import { attachExitGuard } from '@/scripts/exit-guard';
+  import { uiAlert } from '@/scripts/ui-utils';
+
+  // Matikan salin, klik kanan, dan pintasan salin pada layar pengerjaan
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('copy', (e) => e.preventDefault());
+  document.addEventListener('cut', (e) => e.preventDefault());
+
+  const user = await requirePageAuth(['siswa']);
+  if (user) {
+    const params = new URLSearchParams(window.location.search);
+    const ujianId = params.get('id');
+    if (!ujianId) {
+      window.location.replace('/siswa');
+    } else {
+      const deviceToken = localStorage.getItem(`ats_dev_${ujianId}`) || crypto.randomUUID();
+      localStorage.setItem(`ats_dev_${ujianId}`, deviceToken);
+
+      const res = await callFunction<{
+        ujian: {
+          id: string;
+          judul: string;
+          jenis: 'JFT' | 'JLPT';
+          level: string | null;
+          batas_putar_audio: number;
+          aturan_keluar_aktif: boolean;
+        };
+        peserta: { id: string; batas_waktu: string; sesi_perangkat_token: string };
+        soal: ExamQuestion[];
+        jawaban: Array<{ soal_id: string; opsi_id: string | null; ragu_ragu: boolean; jumlah_putar_audio: number }>;
+        server_now: string;
+        code?: string;
+      }>('ujian-mulai', {
+        action: 'start',
+        ujian_id: ujianId,
+        device_token: deviceToken,
+      });
+
+      if (!res.ok || !res.data.soal) {
+        await uiAlert({ title: 'Tidak Dapat Membuka Ujian', message: res.data.error ?? 'Ujian tidak dapat dibuka.' });
+        window.location.replace('/siswa');
+      } else {
+        localStorage.setItem(`ats_dev_${ujianId}`, res.data.peserta.sesi_perangkat_token);
+
+        const ujian = res.data.ujian;
+        const questions = res.data.soal;
+        const answers = new Map<string, ExamAnswerState>();
+        for (const q of questions) {
+          answers.set(q.id, { opsi_id: null, ragu_ragu: false, jumlah_putar_audio: 0 });
+        }
+        for (const j of res.data.jawaban ?? []) {
+          answers.set(j.soal_id, {
+            opsi_id: j.opsi_id,
+            ragu_ragu: j.ragu_ragu,
+            jumlah_putar_audio: j.jumlah_putar_audio,
+          });
+        }
+
+        let currentIdx = 0;
+        let jpFontRem = 1.22;
+        const batasMs = new Date(res.data.peserta.batas_waktu).getTime();
+        const serverOffset = new Date(res.data.server_now).getTime() - Date.now();
+
+        const titleLabel = document.getElementById('exam-title-label')!;
+        const connStatus = document.getElementById('conn-status')!;
+        const timerEl = document.getElementById('exam-timer')!;
+        const topSecId = document.getElementById('top-section-id')!;
+        const topSecJp = document.getElementById('top-section-jp')!;
+        const navGrid = document.getElementById('nav-grid')!;
+        const answeredSummary = document.getElementById('answered-summary')!;
+        const qNumLabel = document.getElementById('q-number-label')!;
+        const btnRagu = document.getElementById('btn-ragu') as HTMLButtonElement;
+        const qText = document.getElementById('q-text')!;
+        const qMediaWrap = document.getElementById('q-media-wrap')!;
+        const qOpsiList = document.getElementById('q-opsi-list')!;
+        const btnPrev = document.getElementById('btn-prev') as HTMLButtonElement;
+        const btnNext = document.getElementById('btn-next') as HTMLButtonElement;
+        const bottomProgress = document.getElementById('bottom-progress')!;
+
+        titleLabel.textContent = `${ujian.judul} (${ujian.jenis}${ujian.level ? ` ${ujian.level}` : ''})`;
+
+        const queue = new OfflineSaveQueue(ujianId, (connected, pending) => {
+          if (!connected) {
+            connStatus.className = 'badge badge-danger';
+            connStatus.textContent = `Koneksi putus (${pending} menunggu)`;
+          } else if (pending > 0) {
+            connStatus.className = 'badge badge-warn';
+            connStatus.textContent = `Menyimpan (${pending})...`;
+          } else {
+            connStatus.className = 'badge badge-ok';
+            connStatus.textContent = 'Tersambung';
+          }
+        });
+
+        window.addEventListener('online', () => queue.flush());
+        window.addEventListener('offline', () => {
+          connStatus.className = 'badge badge-danger';
+          connStatus.textContent = 'Koneksi putus — disimpan lokal';
+        });
+        setInterval(() => queue.flush(), 5000);
+
+        function renderNavGrid() {
+          navGrid.innerHTML = '';
+          let answeredCount = 0;
+
+          questions.forEach((q, idx) => {
+            const st = answers.get(q.id)!;
+            if (st.opsi_id) answeredCount++;
+
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'q-num-btn';
+            if (st.ragu_ragu) b.classList.add('is-doubt');
+            else if (st.opsi_id) b.classList.add('is-answered');
+            if (idx === currentIdx) b.classList.add('is-current');
+
+            const numSpan = document.createElement('span');
+            numSpan.textContent = String(idx + 1);
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'q-icon';
+            iconSpan.textContent = st.ragu_ragu ? '?' : st.opsi_id ? '✓' : '•';
+
+            b.append(numSpan, iconSpan);
+            b.addEventListener('click', () => {
+              currentIdx = idx;
+              renderQuestion();
+            });
+            navGrid.appendChild(b);
+          });
+
+          answeredSummary.textContent = `${answeredCount} / ${questions.length}`;
+        }
+
+        function renderQuestion() {
+          const q = questions[currentIdx];
+          const st = answers.get(q.id)!;
+          const bInfo = BAGIAN_LABELS[q.bagian] ?? { id: q.bagian, jp: '' };
+
+          topSecId.textContent = bInfo.id;
+          topSecJp.textContent = bInfo.jp;
+          qNumLabel.textContent = `Soal ${currentIdx + 1} dari ${questions.length}`;
+          bottomProgress.textContent = `${currentIdx + 1} / ${questions.length}`;
+          btnPrev.disabled = currentIdx === 0;
+          btnNext.disabled = currentIdx === questions.length - 1;
+
+          btnRagu.textContent = st.ragu_ragu ? '? Hapus Ragu-ragu' : '? Tandai Ragu-ragu';
+          btnRagu.style.borderColor = st.ragu_ragu ? 'var(--accent-amber)' : '';
+
+          qText.textContent = q.teks_soal;
+          qMediaWrap.innerHTML = '';
+
+          if (q.gambar_url) {
+            const img = document.createElement('img');
+            img.src = q.gambar_url;
+            img.alt = 'Gambar soal';
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '280px';
+            img.style.borderRadius = '6px';
+            img.style.display = 'block';
+            img.style.marginBottom = '0.75rem';
+            qMediaWrap.appendChild(img);
+          }
+
+          if (q.audio_url) {
+            const box = document.createElement('div');
+            box.className = 'section-box';
+            box.style.marginBottom = '0.75rem';
+
+            const limit = ujian.batas_putar_audio;
+            const info = document.createElement('div');
+            info.className = 'row-between';
+            info.style.marginBottom = '0.5rem';
+
+            const countLbl = document.createElement('span');
+            countLbl.className = 'muted';
+            const updateAudioLabel = () => {
+              countLbl.textContent = limit > 0
+                ? `Diputar ${st.jumlah_putar_audio} / ${limit} kali`
+                : `Diputar ${st.jumlah_putar_audio} kali`;
+            };
+            updateAudioLabel();
+
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'btn btn-primary btn-sm';
+            playBtn.textContent = 'Putar Audio';
+            if (limit > 0 && st.jumlah_putar_audio >= limit) {
+              playBtn.disabled = true;
+              playBtn.textContent = 'Batas Putar Habis';
+            }
+
+            const aud = new Audio(q.audio_url);
+            playBtn.addEventListener('click', async () => {
+              playBtn.disabled = true;
+              const r = await callFunction<{ jumlah_putar_audio: number }>('ujian-simpan', {
+                ujian_id: ujianId,
+                soal_id: q.id,
+                increment_audio: true,
+              });
+              if (!r.ok) {
+                await uiAlert({ title: 'Audio Soal', message: r.data.error ?? 'Tidak dapat memutar audio.' });
+                if (limit > 0 && st.jumlah_putar_audio >= limit) {
+                  playBtn.textContent = 'Batas Putar Habis';
+                } else {
+                  playBtn.disabled = false;
+                }
+                return;
+              }
+              st.jumlah_putar_audio = r.data.jumlah_putar_audio;
+              updateAudioLabel();
+              aud.currentTime = 0;
+              aud.play().catch(() => {});
+              aud.onended = () => {
+                if (limit > 0 && st.jumlah_putar_audio >= limit) {
+                  playBtn.disabled = true;
+                  playBtn.textContent = 'Batas Putar Habis';
+                } else {
+                  playBtn.disabled = false;
+                }
+              };
+            });
+
+            info.append(playBtn, countLbl);
+            box.appendChild(info);
+            qMediaWrap.appendChild(box);
+          }
+
+          qOpsiList.innerHTML = '';
+          q.opsi.forEach((o, idx) => {
+            const labelLetter = String.fromCharCode(65 + idx);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'exam-opsi-btn';
+            if (st.opsi_id === o.id) btn.classList.add('is-selected');
+
+            const letterSpan = document.createElement('strong');
+            letterSpan.textContent = `${labelLetter}.`;
+            const textSpan = document.createElement('span');
+            textSpan.textContent = o.teks;
+
+            btn.append(letterSpan, textSpan);
+            btn.addEventListener('click', () => {
+              st.opsi_id = o.id;
+              queue.enqueue({ soal_id: q.id, opsi_id: o.id });
+              renderQuestion();
+            });
+            qOpsiList.appendChild(btn);
+          });
+
+          renderNavGrid();
+        }
+
+        btnRagu.addEventListener('click', () => {
+          const q = questions[currentIdx];
+          const st = answers.get(q.id)!;
+          st.ragu_ragu = !st.ragu_ragu;
+          queue.enqueue({ soal_id: q.id, ragu_ragu: st.ragu_ragu });
+          renderQuestion();
+        });
+
+        btnPrev.addEventListener('click', () => {
+          if (currentIdx > 0) { currentIdx--; renderQuestion(); }
+        });
+        btnNext.addEventListener('click', () => {
+          if (currentIdx < questions.length - 1) { currentIdx++; renderQuestion(); }
+        });
+
+        document.getElementById('btn-font-inc')!.addEventListener('click', () => {
+          jpFontRem = Math.min(1.8, jpFontRem + 0.12);
+          document.documentElement.style.setProperty('--jp-font-size', `${jpFontRem}rem`);
+        });
+        document.getElementById('btn-font-dec')!.addEventListener('click', () => {
+          jpFontRem = Math.max(0.95, jpFontRem - 0.12);
+          document.documentElement.style.setProperty('--jp-font-size', `${jpFontRem}rem`);
+        });
+
+        // Timer Server
+        let finishing = false;
+        const finishModal = document.getElementById('finish-modal')!;
+        const exitWarnModal = document.getElementById('exit-warn-modal')!;
+        let detachExitGuard = () => {};
+
+        async function finishExam(cara: 'selesai' | 'waktu_habis') {
+          if (finishing) return;
+          finishing = true;
+          detachExitGuard();
+          await queue.flush();
+          await callFunction('ujian-selesai', { ujian_id: ujianId, cara_berakhir: cara });
+          queue.clear();
+          window.location.href = `/siswa/hasil?id=${encodeURIComponent(ujianId!)}`;
+        }
+
+        detachExitGuard = attachExitGuard({
+          ujianId: ujianId!,
+          aturanAktif: ujian.aturan_keluar_aktif,
+          isFinishing: () => finishing,
+          isOwnPopupOpen: () =>
+            !finishModal.classList.contains('hidden') ||
+            !exitWarnModal.classList.contains('hidden') ||
+            Boolean(document.querySelector('.ats-ui-modal')),
+          onShowBackPopup: (onConfirmExit, onCancel) => {
+            exitWarnModal.classList.remove('hidden');
+            const cancelBtn = document.getElementById('btn-exit-cancel')!;
+            const confirmBtn = document.getElementById('btn-exit-confirm')!;
+            const cleanup = () => {
+              exitWarnModal.classList.add('hidden');
+              cancelBtn.removeEventListener('click', handleCancel);
+              confirmBtn.removeEventListener('click', handleConfirm);
+            };
+            const handleCancel = () => { cleanup(); onCancel(); };
+            const handleConfirm = () => { cleanup(); onConfirmExit(); };
+            cancelBtn.addEventListener('click', handleCancel);
+            confirmBtn.addEventListener('click', handleConfirm);
+          },
+          onLocked: async () => {
+            finishing = true;
+            queue.clear();
+            await uiAlert({
+              title: 'Ujian Terkunci',
+              message: 'Ujian terkunci karena Anda keluar dari layar ujian. Hubungi guru untuk membuka ulang.',
+            });
+            window.location.replace('/siswa');
+          },
+        });
+
+        const timerInterval = setInterval(() => {
+          const serverNow = Date.now() + serverOffset;
+          const sisa = Math.floor((batasMs - serverNow) / 1000);
+          timerEl.textContent = formatCountdown(sisa);
+          timerEl.classList.toggle('is-urgent', sisa <= 300);
+          if (sisa <= 0) {
+            clearInterval(timerInterval);
+            finishExam('waktu_habis');
+          }
+        }, 500);
+
+        // Konfirmasi Selesai
+        const finishSummary = document.getElementById('finish-summary')!;
+        document.getElementById('btn-finish-open')!.addEventListener('click', () => {
+          const kosong = questions.filter((q) => !answers.get(q.id)?.opsi_id).length;
+          finishSummary.textContent = kosong > 0
+            ? `Masih ada ${kosong} soal yang belum dijawab. Yakin ingin mengumpulkan sekarang?`
+            : 'Semua soal sudah dijawab. Yakin ingin mengumpulkan ujian sekarang?';
+          finishModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-finish-cancel')!.addEventListener('click', () => {
+          finishModal.classList.add('hidden');
+        });
+        document.getElementById('btn-finish-confirm')!.addEventListener('click', () => {
+          finishExam('selesai');
+        });
+
+        renderQuestion();
+      }
+    }
+  }
+</script>

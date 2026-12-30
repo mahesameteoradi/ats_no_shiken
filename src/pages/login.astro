@@ -1,0 +1,120 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Masuk" showNav={false}>
+  <div class="container-narrow">
+    <div class="card anim-fade-up">
+      <div class="row-between" style="margin-bottom: 1rem;">
+        <div class="brand">
+          <span class="brand-seal" aria-hidden="true">試</span>
+          <div>
+            <div>Sistem Ujian ATS</div>
+            <div class="jp-sub">JFT-Basic・JLPT 試験</div>
+          </div>
+        </div>
+        <img src="/motifs/sakura.svg" alt="" width="40" height="40" aria-hidden="true" />
+      </div>
+
+      <h1 class="page-title">Masuk Akun <span class="jp-sub">ログイン</span></h1>
+      <p class="page-subtitle">Gunakan ID dan PIN 6 angka dari admin.</p>
+
+      <div id="login-alert" class="alert hidden" role="alert"></div>
+
+      <form id="login-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="login_id">ID Pengguna</label>
+          <input
+            id="login_id"
+            name="login_id"
+            type="text"
+            class="input"
+            autocomplete="username"
+            required
+            placeholder="Contoh: siswa01"
+          />
+        </div>
+
+        <div class="field">
+          <label for="pin">PIN (6 angka)</label>
+          <input
+            id="pin"
+            name="pin"
+            type="password"
+            inputmode="numeric"
+            pattern="\d{6}"
+            maxlength="6"
+            class="input"
+            autocomplete="current-password"
+            required
+            placeholder="••••••"
+          />
+        </div>
+
+        <button type="submit" id="login-btn" class="btn btn-primary">
+          Masuk
+        </button>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction, loadSession, saveSession, type PenggunaSession } from '@/scripts/api';
+  import { homePathForRole } from '@/scripts/auth';
+  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  const existing = loadSession();
+  if (existing) {
+    window.location.replace(
+      existing.pengguna.wajib_ganti_pin ? '/ganti-pin' : homePathForRole(existing.pengguna.peran),
+    );
+  }
+
+  const form = document.getElementById('login-form') as HTMLFormElement;
+  const alertEl = document.getElementById('login-alert');
+  const btn = document.getElementById('login-btn') as HTMLButtonElement;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert(alertEl);
+
+    const loginId = (document.getElementById('login_id') as HTMLInputElement).value.trim();
+    const pin = (document.getElementById('pin') as HTMLInputElement).value.trim();
+
+    if (!loginId || !/^\d{6}$/.test(pin)) {
+      showAlert(alertEl, 'Masukkan ID yang valid dan PIN tepat 6 angka.');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Memproses...';
+
+    const res = await callFunction<{
+      access_token: string;
+      refresh_token: string;
+      expires_at: number;
+      pengguna: PenggunaSession;
+    }>('auth-login', { login_id: loginId, pin }, false);
+
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+
+    if (!res.ok || !res.data.access_token) {
+      showAlert(alertEl, res.data.error ?? 'Gagal masuk.');
+      return;
+    }
+
+    saveSession({
+      access_token: res.data.access_token,
+      refresh_token: res.data.refresh_token,
+      expires_at: res.data.expires_at,
+      pengguna: res.data.pengguna,
+    });
+
+    if (res.data.pengguna.wajib_ganti_pin) {
+      window.location.href = '/ganti-pin';
+    } else {
+      window.location.href = homePathForRole(res.data.pengguna.peran);
+    }
+  });
+</script>

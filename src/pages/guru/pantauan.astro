@@ -1,0 +1,258 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Pantauan Ujian — Guru">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Pantauan Ujian <span class="jp-sub">試験監督</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Pantau status peserta, jumlah terjawab, sisa waktu, dan buka ulang ujian terkunci.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-refresh" class="btn btn-outline">Muat Ulang</button>
+        <a href="/guru" class="btn btn-outline">Kembali</a>
+      </div>
+    </div>
+
+    <div id="pantauan-alert" class="alert hidden" role="alert"></div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="row-between">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true">JFT-Basic</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT</button>
+        </div>
+
+        <select id="select-ujian" class="select" style="max-width:380px;">
+          <option value="">-- Pilih Ujian --</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title" id="pantauan-ujian-title">Daftar Peserta</h2>
+        <span class="muted" id="pantauan-summary"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nama Siswa</th>
+              <th>Status</th>
+              <th>Terjawab</th>
+              <th>Sisa Waktu</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="pantauan-tbody">
+            <tr><td colspan="6" class="muted">Pilih ujian untuk memantau peserta.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Buka Ulang -->
+  <div id="reopen-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reopen-title">
+    <div class="modal-panel" style="max-width:460px;">
+      <h2 class="card-title" id="reopen-title" style="margin-bottom:0.5rem;">Buka Ulang Ujian</h2>
+      <p class="muted" id="reopen-student-label" style="margin-top:0;"></p>
+      <form id="reopen-form" class="form-grid">
+        <input type="hidden" id="reopen-peserta-id" />
+        <div class="field">
+          <label for="reopen-alasan">Alasan Buka Ulang (Wajib)</label>
+          <textarea id="reopen-alasan" class="textarea" rows="2" required placeholder="Contoh: Siswa tidak sengaja menekan pindah aplikasi"></textarea>
+        </div>
+        <div class="field">
+          <label for="reopen-tambah">Tambah Menit (Opsional)</label>
+          <input id="reopen-tambah" type="number" min="0" value="0" class="input" />
+        </div>
+        <div class="row-between">
+          <button type="button" id="btn-reopen-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Buka Ulang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { formatCountdown } from '@/scripts/exam-client';
+  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  interface UjianOpt { id: string; judul: string; level: string | null; }
+  interface PesertaRow {
+    id: string;
+    status: string;
+    cara_berakhir: string | null;
+    batas_waktu: string | null;
+    sisa_detik_terkunci: number | null;
+    jumlah_terjawab: number;
+    total_soal: number;
+    pengguna: { login_id: string; nama: string } | null;
+  }
+
+  const user = await requirePageAuth(['guru', 'admin']);
+  if (user) {
+    let activeJenis: 'JFT' | 'JLPT' = 'JFT';
+    const alertEl = document.getElementById('pantauan-alert');
+    const selectUjian = document.getElementById('select-ujian') as HTMLSelectElement;
+    const tbody = document.getElementById('pantauan-tbody')!;
+    const titleEl = document.getElementById('pantauan-ujian-title')!;
+    const summaryEl = document.getElementById('pantauan-summary')!;
+    const reopenModal = document.getElementById('reopen-modal')!;
+    const reopenForm = document.getElementById('reopen-form') as HTMLFormElement;
+    const reopenId = document.getElementById('reopen-peserta-id') as HTMLInputElement;
+    const reopenAlasan = document.getElementById('reopen-alasan') as HTMLTextAreaElement;
+    const reopenTambah = document.getElementById('reopen-tambah') as HTMLInputElement;
+    const reopenStudentLabel = document.getElementById('reopen-student-label')!;
+
+    async function loadUjianOptions() {
+      const res = await callFunction<{ ujian: UjianOpt[] }>('guru-ujian', {
+        action: 'list',
+        jenis: activeJenis,
+      });
+      selectUjian.innerHTML = '<option value="">-- Pilih Ujian --</option>';
+      for (const u of res.data.ujian ?? []) {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.level ? `${u.judul} (${u.level})` : u.judul;
+        selectUjian.appendChild(opt);
+      }
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">Pilih ujian untuk memantau peserta.</td></tr>';
+    }
+
+    async function loadPantauan() {
+      const ujianId = selectUjian.value;
+      if (!ujianId) return;
+
+      const res = await callFunction<{
+        ujian: { judul: string; aturan_keluar_aktif: boolean };
+        peserta: PesertaRow[];
+        server_now: string;
+      }>('guru-buka-ulang', { action: 'list', ujian_id: ujianId });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat pantauan.');
+        return;
+      }
+
+      titleEl.textContent = res.data.ujian.judul;
+      const rows = res.data.peserta ?? [];
+      const serverNowMs = new Date(res.data.server_now).getTime();
+
+      const counts = { belum_mulai: 0, mengerjakan: 0, selesai: 0, terkunci: 0 };
+      tbody.innerHTML = '';
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Belum ada peserta terdaftar.</td></tr>';
+        summaryEl.textContent = '';
+        return;
+      }
+
+      for (const p of rows) {
+        if (p.status in counts) counts[p.status as keyof typeof counts]++;
+        const tr = document.createElement('tr');
+
+        const tdId = document.createElement('td');
+        tdId.textContent = p.pengguna?.login_id ?? '-';
+
+        const tdNama = document.createElement('td');
+        tdNama.textContent = p.pengguna?.nama ?? '-';
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = p.status === 'selesai' ? 'badge badge-ok'
+          : p.status === 'terkunci' ? 'badge badge-danger'
+            : p.status === 'mengerjakan' ? 'badge badge-warn' : 'badge';
+        badge.textContent = p.status.replace('_', ' ');
+        tdStatus.appendChild(badge);
+
+        const tdTerjawab = document.createElement('td');
+        tdTerjawab.textContent = `${p.jumlah_terjawab} / ${p.total_soal}`;
+
+        const tdSisa = document.createElement('td');
+        if (p.status === 'mengerjakan' && p.batas_waktu) {
+          const s = Math.max(0, Math.floor((new Date(p.batas_waktu).getTime() - serverNowMs) / 1000));
+          tdSisa.textContent = formatCountdown(s);
+        } else if (p.status === 'terkunci' && p.sisa_detik_terkunci !== null) {
+          tdSisa.textContent = `${formatCountdown(p.sisa_detik_terkunci)} (terkunci)`;
+        } else {
+          tdSisa.textContent = '-';
+        }
+
+        const tdAksi = document.createElement('td');
+        if (p.status === 'terkunci') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-primary btn-sm';
+          btn.textContent = 'Buka Ulang';
+          btn.addEventListener('click', () => {
+            reopenId.value = p.id;
+            reopenAlasan.value = '';
+            reopenTambah.value = '0';
+            reopenStudentLabel.textContent = `${p.pengguna?.nama ?? ''} (${p.pengguna?.login_id ?? ''})`;
+            reopenModal.classList.remove('hidden');
+          });
+          tdAksi.appendChild(btn);
+        } else {
+          tdAksi.textContent = '-';
+        }
+
+        tr.append(tdId, tdNama, tdStatus, tdTerjawab, tdSisa, tdAksi);
+        tbody.appendChild(tr);
+      }
+
+      summaryEl.textContent = `Mengerjakan: ${counts.mengerjakan} • Terkunci: ${counts.terkunci} • Selesai: ${counts.selesai} • Belum: ${counts.belum_mulai}`;
+    }
+
+    reopenForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const res = await callFunction('guru-buka-ulang', {
+        action: 'reopen',
+        peserta_id: reopenId.value,
+        alasan: reopenAlasan.value.trim(),
+        tambah_menit: Number(reopenTambah.value || 0),
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal membuka ulang.');
+        return;
+      }
+      reopenModal.classList.add('hidden');
+      showAlert(alertEl, 'Peserta berhasil dibuka ulang.', 'success');
+      await loadPantauan();
+    });
+
+    document.getElementById('btn-reopen-cancel')!.addEventListener('click', () => {
+      reopenModal.classList.add('hidden');
+    });
+    document.getElementById('btn-refresh')!.addEventListener('click', loadPantauan);
+    selectUjian.addEventListener('change', loadPantauan);
+
+    const tabJft = document.getElementById('tab-jft')!;
+    const tabJlpt = document.getElementById('tab-jlpt')!;
+    tabJft.addEventListener('click', () => {
+      activeJenis = 'JFT';
+      tabJft.setAttribute('aria-selected', 'true');
+      tabJlpt.setAttribute('aria-selected', 'false');
+      loadUjianOptions();
+    });
+    tabJlpt.addEventListener('click', () => {
+      activeJenis = 'JLPT';
+      tabJft.setAttribute('aria-selected', 'false');
+      tabJlpt.setAttribute('aria-selected', 'true');
+      loadUjianOptions();
+    });
+
+    setInterval(() => {
+      if (selectUjian.value) loadPantauan();
+    }, 10000);
+
+    await loadUjianOptions();
+  }
+</script>

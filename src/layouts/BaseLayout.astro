@@ -1,0 +1,42 @@
+---
+import '@/styles/tokens.css';
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+  showNav?: boolean;
+}
+
+const { title, showNav = true } = Astro.props;
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
+const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} — Sistem Ujian ATS</title>
+    <meta name="description" content="Sistem Ujian Berbasis Komputer JFT-Basic dan JLPT ATS" />
+  </head>
+  <body data-supabase-url={supabaseUrl} data-supabase-anon={supabaseAnonKey}>
+    {showNav && (
+      <header class="site-header">
+        <div class="header-inner">
+          <a href="/" class="brand">
+            <span class="brand-seal" aria-hidden="true">試</span>
+            <span>Sistem Ujian ATS <span class="jp-sub">試験</span></span>
+          </a>
+          <nav class="nav-links" id="main-nav" aria-label="Navigasi utama">
+            <span class="muted" id="nav-user-label"></span>
+            <a href="/ganti-pin" class="nav-link hidden" id="nav-pin-link">Ganti PIN</a>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="nav-logout-btn">Keluar</button>
+          </nav>
+        </div>
+      </header>
+    )}
+    <main>
+      <slot />
+    </main>
+  </body>
+</html>

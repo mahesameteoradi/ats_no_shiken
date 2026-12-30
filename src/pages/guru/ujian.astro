@@ -1,0 +1,858 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Pembuatan Ujian — Guru">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Pembuatan Ujian <span class="jp-sub">試験作成</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">JFT-Basic dan JLPT terpisah. Ujian yang sudah dikerjakan hanya dapat disalin.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-buat-ujian" class="btn btn-primary">+ Buat Ujian</button>
+        <a href="/guru" class="btn btn-outline">Kembali</a>
+      </div>
+    </div>
+
+    <div id="ujian-alert" class="alert hidden" role="alert"></div>
+
+    <!-- Tab Jenis Ujian -->
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="row-between">
+        <div class="tabs" role="tablist" aria-label="Jenis Ujian">
+          <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true">JFT-Basic</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT (N5–N1)</button>
+        </div>
+        <span class="muted">Semua jadwal menggunakan zona waktu <strong>WITA (UTC+8)</strong>.</span>
+      </div>
+    </div>
+
+    <!-- Form Builder Ujian -->
+    <div id="ujian-form-card" class="card hidden" style="margin-bottom:1rem;">
+      <div class="card-header">
+        <h2 class="card-title" id="ujian-form-title">Buat Ujian Baru</h2>
+        <button type="button" id="btn-tutup-form" class="btn btn-outline btn-sm">Tutup</button>
+      </div>
+
+      <form id="ujian-form" class="form-grid">
+        <input type="hidden" id="u_id" value="" />
+
+        <!-- Bagian 1: Identitas -->
+        <div class="section-box">
+          <h3 class="section-box-title">1. Identitas & Jenis Ujian</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="u_judul">Judul Ujian</label>
+              <input id="u_judul" class="input" required placeholder="Contoh: Simulasi JFT-Basic Bab 1–5" />
+            </div>
+            <div class="field">
+              <label for="u_kelas">Kelas</label>
+              <select id="u_kelas" class="select" required></select>
+            </div>
+            <div class="field">
+              <label for="u_jenis">Jenis Ujian (Terkunci setelah ada soal)</label>
+              <select id="u_jenis" class="select">
+                <option value="JFT">JFT-Basic</option>
+                <option value="JLPT">JLPT</option>
+              </select>
+            </div>
+            <div class="field hidden" id="u_level_wrap">
+              <label for="u_level">Level JLPT</label>
+              <select id="u_level" class="select">
+                <option value="N5">N5</option>
+                <option value="N4">N4</option>
+                <option value="N3">N3</option>
+                <option value="N2">N2</option>
+                <option value="N1">N1</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 2: Waktu, Jadwal & Aturan -->
+        <div class="section-box">
+          <h3 class="section-box-title">2. Waktu, Jadwal (WITA), & Pengaturan</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="u_waktu">Waktu Total (menit)</label>
+              <input id="u_waktu" type="number" min="1" class="input" value="60" required />
+            </div>
+            <div class="field">
+              <label for="u_token">Token Ujian</label>
+              <div class="row">
+                <input id="u_token" class="input" minlength="4" maxlength="12" required style="flex:1;text-transform:uppercase;" />
+                <button type="button" id="btn-acak-token" class="btn btn-outline btn-sm">Acak</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="u_buka">Jadwal Buka (WITA)</label>
+              <input id="u_buka" type="datetime-local" class="input" required />
+            </div>
+            <div class="field">
+              <label for="u_tutup">Jadwal Tutup (WITA)</label>
+              <input id="u_tutup" type="datetime-local" class="input" required />
+            </div>
+            <div class="field">
+              <label for="u_lulus">Nilai Lulus Total</label>
+              <input id="u_lulus" type="number" min="0" step="0.5" class="input" value="60" required />
+            </div>
+            <div class="field">
+              <label for="u_audio">Batas Putar Audio per Soal</label>
+              <input id="u_audio" type="number" min="0" class="input" value="2" required />
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:0.85rem;">
+            <label>Nilai Minimum per Bagian (Opsional — kosongkan jika hanya memakai nilai lulus total)</label>
+            <div id="u_min_bagian_grid" class="grid-2" style="margin-top:0.25rem;"></div>
+          </div>
+
+          <div class="row" style="margin-top:0.85rem;gap:1.25rem;">
+            <label class="row" style="cursor:pointer;">
+              <input type="checkbox" id="u_acak_soal" style="width:20px;height:20px;" />
+              <span>Acak soal di dalam bagiannya</span>
+            </label>
+            <label class="row" style="cursor:pointer;">
+              <input type="checkbox" id="u_acak_opsi" style="width:20px;height:20px;" />
+              <span>Acak opsi jawaban</span>
+            </label>
+            <label class="row" style="cursor:pointer;">
+              <input type="checkbox" id="u_pembahasan" style="width:20px;height:20px;" />
+              <span>Siswa boleh lihat pembahasan setelah ujian tutup</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Bagian 3: Pilih Soal & Nilai per Soal -->
+        <div class="section-box">
+          <div class="section-box-title">
+            <span>3. Pilih Soal & Atur Nilai per Soal</span>
+            <div class="stat-strip" id="soal-stats-strip">
+              <span>Soal terpilih: <strong id="stat-count">0</strong></span>
+              <span>Total nilai: <strong id="stat-total">0</strong></span>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div>
+              <div class="row-between" style="margin-bottom:0.5rem;">
+                <strong style="font-size:0.9rem;">Bank Soal Tersedia</strong>
+                <select id="bank-filter-bagian" class="select" style="width:auto;min-width:170px;">
+                  <option value="">Semua Bagian</option>
+                </select>
+              </div>
+              <div id="bank-picker-list" class="scroll-list">
+                <p class="muted">Memuat soal...</p>
+              </div>
+            </div>
+
+            <div>
+              <div class="row-between" style="margin-bottom:0.5rem;">
+                <strong style="font-size:0.9rem;">Soal dalam Ujian</strong>
+                <div class="row">
+                  <input id="bulk-nilai" type="number" min="0" step="0.5" value="10" class="input" style="width:82px;" aria-label="Nilai massal" />
+                  <button type="button" id="btn-apply-nilai" class="btn btn-outline btn-sm">Terapkan ke semua</button>
+                </div>
+              </div>
+              <div id="selected-soal-list" class="scroll-list">
+                <p class="muted">Belum ada soal dipilih.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 4: Peserta -->
+        <div class="section-box">
+          <div class="section-box-title">
+            <span>4. Peserta Ujian</span>
+            <div class="row">
+              <button type="button" id="btn-pilih-semua" class="btn btn-outline btn-sm">Pilih Semua</button>
+              <button type="button" id="btn-kosong-peserta" class="btn btn-outline btn-sm">Kosongkan</button>
+            </div>
+          </div>
+          <div id="peserta-list" class="grid-2">
+            <p class="muted">Pilih kelas terlebih dahulu.</p>
+          </div>
+        </div>
+
+        <div class="row">
+          <button type="submit" data-status="draf" class="btn btn-outline">Simpan sebagai Draf</button>
+          <button type="submit" data-status="terbit" class="btn btn-primary">Terbitkan Ujian</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Daftar Ujian -->
+    <div id="ujian-list" class="form-grid">
+      <div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>
+    </div>
+  </div>
+
+  <!-- Modal Pratinjau Ujian -->
+  <div id="preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="modal-panel">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="preview-title">Pratinjau Ujian</h2>
+          <span class="muted" id="preview-meta"></span>
+        </div>
+        <button type="button" id="btn-close-preview" class="btn btn-outline btn-sm">Tutup</button>
+      </div>
+      <div id="preview-body"></div>
+      <div class="row-between" style="margin-top:1rem;padding-top:0.75rem;border-top:1px solid var(--border-light);">
+        <button type="button" id="prev-q-btn" class="btn btn-outline">Kembali</button>
+        <span class="muted" id="preview-counter"></span>
+        <button type="button" id="next-q-btn" class="btn btn-primary">Lanjut</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { formatWita, hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  const BAGIAN_MAP = {
+    JFT: [
+      { id: 'huruf_kosakata', label: 'Huruf & Kosakata' },
+      { id: 'percakapan_ungkapan', label: 'Percakapan & Ungkapan' },
+      { id: 'menyimak', label: 'Menyimak' },
+      { id: 'membaca', label: 'Membaca' },
+    ],
+    JLPT: [
+      { id: 'pengetahuan_bahasa', label: 'Pengetahuan Bahasa' },
+      { id: 'membaca', label: 'Membaca' },
+      { id: 'menyimak', label: 'Menyimak' },
+    ],
+  } as const;
+
+  interface KelasRow { id: string; nama: string; }
+  interface SiswaRow { id: string; login_id: string; nama: string; kelas_id: string | null; }
+  interface SoalRow { id: string; jenis: 'JFT' | 'JLPT'; level: string | null; bagian: string; teks_soal: string; is_contoh: boolean; }
+  interface SelectedSoal { soal_id: string; teks_soal: string; bagian: string; nilai: number; }
+  interface UjianRow {
+    id: string;
+    judul: string;
+    jenis: 'JFT' | 'JLPT';
+    level: string | null;
+    kelas_id: string;
+    waktu_menit: number;
+    jadwal_buka: string;
+    jadwal_tutup: string;
+    token_kode: string;
+    status: string;
+    jumlah_soal: number;
+    total_nilai: number;
+    jumlah_peserta: number;
+    sudah_dikerjakan: boolean;
+  }
+
+  function genToken() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  }
+
+  function toWitaInput(iso: string): string {
+    const d = new Date(iso);
+    const witaMs = d.getTime() + 8 * 3600 * 1000;
+    return new Date(witaMs).toISOString().slice(0, 16);
+  }
+
+  function fromWitaInput(val: string): string {
+    return `${val}:00+08:00`;
+  }
+
+  const user = await requirePageAuth(['guru', 'admin']);
+  if (user) {
+    let activeTab: 'JFT' | 'JLPT' = 'JFT';
+    let kelasList: KelasRow[] = [];
+    let siswaList: SiswaRow[] = [];
+    let bankSoal: SoalRow[] = [];
+    let selectedSoal: SelectedSoal[] = [];
+    let submitStatus: 'draf' | 'terbit' = 'draf';
+
+    const alertEl = document.getElementById('ujian-alert');
+    const tabJft = document.getElementById('tab-jft')!;
+    const tabJlpt = document.getElementById('tab-jlpt')!;
+    const ujianListEl = document.getElementById('ujian-list')!;
+    const formCard = document.getElementById('ujian-form-card')!;
+    const formTitle = document.getElementById('ujian-form-title')!;
+    const form = document.getElementById('ujian-form') as HTMLFormElement;
+
+    const uId = document.getElementById('u_id') as HTMLInputElement;
+    const uJudul = document.getElementById('u_judul') as HTMLInputElement;
+    const uKelas = document.getElementById('u_kelas') as HTMLSelectElement;
+    const uJenis = document.getElementById('u_jenis') as HTMLSelectElement;
+    const uLevelWrap = document.getElementById('u_level_wrap')!;
+    const uLevel = document.getElementById('u_level') as HTMLSelectElement;
+    const uWaktu = document.getElementById('u_waktu') as HTMLInputElement;
+    const uToken = document.getElementById('u_token') as HTMLInputElement;
+    const uBuka = document.getElementById('u_buka') as HTMLInputElement;
+    const uTutup = document.getElementById('u_tutup') as HTMLInputElement;
+    const uLulus = document.getElementById('u_lulus') as HTMLInputElement;
+    const uAudio = document.getElementById('u_audio') as HTMLInputElement;
+    const uMinBagianGrid = document.getElementById('u_min_bagian_grid')!;
+    const uAcakSoal = document.getElementById('u_acak_soal') as HTMLInputElement;
+    const uAcakOpsi = document.getElementById('u_acak_opsi') as HTMLInputElement;
+    const uPembahasan = document.getElementById('u_pembahasan') as HTMLInputElement;
+
+    const bankFilterBagian = document.getElementById('bank-filter-bagian') as HTMLSelectElement;
+    const bankPickerList = document.getElementById('bank-picker-list')!;
+    const selectedSoalList = document.getElementById('selected-soal-list')!;
+    const statCount = document.getElementById('stat-count')!;
+    const statTotal = document.getElementById('stat-total')!;
+    const pesertaListEl = document.getElementById('peserta-list')!;
+
+    form.querySelectorAll<HTMLButtonElement>('button[type="submit"]').forEach((b) => {
+      b.addEventListener('click', () => {
+        submitStatus = b.dataset.status === 'terbit' ? 'terbit' : 'draf';
+      });
+    });
+
+    function renderMinBagianInputs(existing?: Record<string, number> | null) {
+      const jenis = uJenis.value as 'JFT' | 'JLPT';
+      uMinBagianGrid.innerHTML = '';
+      for (const b of BAGIAN_MAP[jenis]) {
+        const div = document.createElement('div');
+        div.className = 'field';
+        const lbl = document.createElement('label');
+        lbl.textContent = `Min. ${b.label}`;
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.step = '0.5';
+        inp.className = 'input';
+        inp.dataset.minBagian = b.id;
+        inp.placeholder = 'Opsional';
+        if (existing && existing[b.id] !== undefined) {
+          inp.value = String(existing[b.id]);
+        }
+        div.append(lbl, inp);
+        uMinBagianGrid.appendChild(div);
+      }
+    }
+
+    function renderPesertaCheckboxes(checkedIds?: Set<string>) {
+      const kelasId = uKelas.value;
+      const siswaKelas = siswaList.filter((s) => s.kelas_id === kelasId);
+      pesertaListEl.innerHTML = '';
+      if (siswaKelas.length === 0) {
+        pesertaListEl.innerHTML = '<p class="muted">Tidak ada siswa aktif di kelas ini.</p>';
+        return;
+      }
+      for (const s of siswaKelas) {
+        const lbl = document.createElement('label');
+        lbl.className = 'pick-item';
+        lbl.style.cursor = 'pointer';
+        lbl.style.justifyContent = 'flex-start';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = s.id;
+        cb.className = 'peserta-cb';
+        cb.style.width = '20px';
+        cb.style.height = '20px';
+        cb.checked = checkedIds ? checkedIds.has(s.id) : true;
+
+        const span = document.createElement('span');
+        span.textContent = `${s.nama} (${s.login_id})`;
+
+        lbl.append(cb, span);
+        pesertaListEl.appendChild(lbl);
+      }
+    }
+
+    async function loadBankSoal() {
+      const jenis = uJenis.value as 'JFT' | 'JLPT';
+      const level = jenis === 'JLPT' ? uLevel.value : undefined;
+      uLevelWrap.classList.toggle('hidden', jenis !== 'JLPT');
+
+      bankFilterBagian.innerHTML = '<option value="">Semua Bagian</option>';
+      for (const b of BAGIAN_MAP[jenis]) {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = b.label;
+        bankFilterBagian.appendChild(opt);
+      }
+
+      const res = await callFunction<{ soal: SoalRow[] }>('guru-soal', {
+        action: 'list',
+        jenis,
+        level,
+      });
+      bankSoal = res.ok ? (res.data.soal ?? []) : [];
+      renderBankPicker();
+    }
+
+    function renderBankPicker() {
+      const filterB = bankFilterBagian.value;
+      const selectedIds = new Set(selectedSoal.map((s) => s.soal_id));
+      const filtered = bankSoal.filter((s) => !filterB || s.bagian === filterB);
+
+      bankPickerList.innerHTML = '';
+      if (filtered.length === 0) {
+        bankPickerList.innerHTML = '<p class="muted">Tidak ada soal di bank soal untuk jenis/level ini.</p>';
+        return;
+      }
+
+      for (const s of filtered) {
+        const item = document.createElement('div');
+        item.className = 'pick-item';
+
+        const info = document.createElement('div');
+        info.style.flex = '1';
+        const title = document.createElement('div');
+        title.style.fontSize = '0.9rem';
+        title.textContent = s.teks_soal.slice(0, 90) + (s.teks_soal.length > 90 ? '...' : '');
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        sub.textContent = `${s.bagian}${s.is_contoh ? ' • [CONTOH]' : ''}`;
+        info.append(title, sub);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-outline btn-sm';
+        const already = selectedIds.has(s.id);
+        btn.disabled = already;
+        btn.textContent = already ? 'Dipilih' : '+ Pilih';
+        btn.addEventListener('click', () => {
+          selectedSoal.push({ soal_id: s.id, teks_soal: s.teks_soal, bagian: s.bagian, nilai: 10 });
+          uJenis.disabled = selectedSoal.length > 0;
+          renderBankPicker();
+          renderSelectedSoal();
+        });
+
+        item.append(info, btn);
+        bankPickerList.appendChild(item);
+      }
+    }
+
+    function updateStats() {
+      statCount.textContent = String(selectedSoal.length);
+      const total = selectedSoal.reduce((acc, s) => acc + Number(s.nilai || 0), 0);
+      statTotal.textContent = String(total);
+    }
+
+    function renderSelectedSoal() {
+      selectedSoalList.innerHTML = '';
+      uJenis.disabled = selectedSoal.length > 0;
+      if (selectedSoal.length === 0) {
+        selectedSoalList.innerHTML = '<p class="muted">Belum ada soal dipilih.</p>';
+        updateStats();
+        return;
+      }
+
+      selectedSoal.forEach((s, idx) => {
+        const item = document.createElement('div');
+        item.className = 'pick-item';
+
+        const info = document.createElement('div');
+        info.style.flex = '1';
+        const title = document.createElement('div');
+        title.style.fontSize = '0.9rem';
+        title.textContent = `${idx + 1}. ${s.teks_soal.slice(0, 75)}${s.teks_soal.length > 75 ? '...' : ''}`;
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        sub.textContent = s.bagian;
+        info.append(title, sub);
+
+        const ctrl = document.createElement('div');
+        ctrl.className = 'row';
+
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.step = '0.5';
+        inp.className = 'input';
+        inp.style.width = '76px';
+        inp.value = String(s.nilai);
+        inp.setAttribute('aria-label', `Nilai soal ${idx + 1}`);
+        inp.addEventListener('input', () => {
+          s.nilai = Math.max(0, Number(inp.value || 0));
+          updateStats();
+        });
+
+        const btnRm = document.createElement('button');
+        btnRm.type = 'button';
+        btnRm.className = 'btn btn-outline btn-sm';
+        btnRm.textContent = 'Hapus';
+        btnRm.addEventListener('click', () => {
+          selectedSoal.splice(idx, 1);
+          renderBankPicker();
+          renderSelectedSoal();
+        });
+
+        ctrl.append(inp, btnRm);
+        item.append(info, ctrl);
+        selectedSoalList.appendChild(item);
+      });
+
+      updateStats();
+    }
+
+    async function loadUjianList() {
+      ujianListEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>';
+      const res = await callFunction<{ kelas: KelasRow[]; siswa: SiswaRow[]; ujian: UjianRow[] }>('guru-ujian', {
+        action: 'list',
+        jenis: activeTab,
+      });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat daftar ujian.');
+        return;
+      }
+
+      kelasList = res.data.kelas ?? [];
+      siswaList = res.data.siswa ?? [];
+
+      uKelas.innerHTML = '';
+      for (const k of kelasList) {
+        const opt = document.createElement('option');
+        opt.value = k.id;
+        opt.textContent = k.nama;
+        uKelas.appendChild(opt);
+      }
+
+      const kelasMap = new Map(kelasList.map((k) => [k.id, k.nama]));
+      const rows = res.data.ujian ?? [];
+      ujianListEl.innerHTML = '';
+
+      if (rows.length === 0) {
+        ujianListEl.innerHTML = `<div class="card"><p class="muted" style="margin:0;">Belum ada ujian ${activeTab}.</p></div>`;
+        return;
+      }
+
+      for (const u of rows) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+
+        const left = document.createElement('div');
+        const h3 = document.createElement('h3');
+        h3.className = 'card-title';
+        h3.textContent = u.judul;
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.textContent = `${u.jenis}${u.level ? ` ${u.level}` : ''} • Kelas: ${kelasMap.get(u.kelas_id) ?? '-'} • ${u.waktu_menit} menit • ${u.jumlah_soal} soal (Total nilai: ${u.total_nilai})`;
+        left.append(h3, meta);
+
+        const right = document.createElement('div');
+        right.className = 'row';
+        const statusBadge = document.createElement('span');
+        statusBadge.className = u.status === 'terbit' ? 'badge badge-ok' : 'badge';
+        statusBadge.textContent = u.status.toUpperCase();
+        right.appendChild(statusBadge);
+
+        header.append(left, right);
+        card.appendChild(header);
+
+        const infoRow = document.createElement('div');
+        infoRow.className = 'row-between';
+
+        const jadwal = document.createElement('div');
+        jadwal.className = 'muted';
+        jadwal.textContent = `Buka: ${formatWita(u.jadwal_buka)} | Tutup: ${formatWita(u.jadwal_tutup)} | Token: ${u.token_kode} | Peserta: ${u.jumlah_peserta}`;
+
+        const btns = document.createElement('div');
+        btns.className = 'row';
+
+        const btnPreview = document.createElement('button');
+        btnPreview.type = 'button';
+        btnPreview.className = 'btn btn-outline btn-sm';
+        btnPreview.textContent = 'Pratinjau';
+        btnPreview.addEventListener('click', () => openPreview(u.id));
+        btns.appendChild(btnPreview);
+
+        if (!u.sudah_dikerjakan) {
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'btn btn-outline btn-sm';
+          btnEdit.textContent = 'Edit';
+          btnEdit.addEventListener('click', () => openEdit(u.id));
+          btns.appendChild(btnEdit);
+        }
+
+        const btnCopy = document.createElement('button');
+        btnCopy.type = 'button';
+        btnCopy.className = 'btn btn-outline btn-sm';
+        btnCopy.textContent = 'Salin';
+        btnCopy.addEventListener('click', async () => {
+          const r = await callFunction('guru-ujian', { action: 'duplicate', id: u.id });
+          if (!r.ok) {
+            showAlert(alertEl, r.data.error ?? 'Gagal menyalin ujian.');
+            return;
+          }
+          showAlert(alertEl, 'Ujian berhasil disalin sebagai draf baru.', 'success');
+          await loadUjianList();
+        });
+        btns.appendChild(btnCopy);
+
+        infoRow.append(jadwal, btns);
+        card.appendChild(infoRow);
+        ujianListEl.appendChild(card);
+      }
+    }
+
+    async function openNewForm() {
+      uId.value = '';
+      formTitle.textContent = `Buat Ujian ${activeTab} Baru`;
+      form.reset();
+      uJenis.value = activeTab;
+      uJenis.disabled = false;
+      uAudio.value = activeTab === 'JFT' ? '2' : '1';
+      uToken.value = genToken();
+      const now = new Date();
+      const later = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+      uBuka.value = toWitaInput(now.toISOString());
+      uTutup.value = toWitaInput(later.toISOString());
+      selectedSoal = [];
+      renderMinBagianInputs();
+      renderPesertaCheckboxes();
+      await loadBankSoal();
+      renderSelectedSoal();
+      formCard.classList.remove('hidden');
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function openEdit(id: string) {
+      const res = await callFunction<{
+        ujian: UjianRow & { nilai_lulus: number; batas_putar_audio: number; acak_soal: boolean; acak_opsi: boolean; tampilkan_pembahasan: boolean; nilai_min_bagian: Record<string, number> | null; };
+        soal_terpilih: Array<{ soal_id: string; nilai: number }>;
+        peserta_ids: string[];
+      }>('guru-ujian', { action: 'get', id });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat detail ujian.');
+        return;
+      }
+
+      const u = res.data.ujian;
+      uId.value = u.id;
+      formTitle.textContent = `Edit Ujian: ${u.judul}`;
+      uJudul.value = u.judul;
+      uKelas.value = u.kelas_id;
+      uJenis.value = u.jenis;
+      if (u.level) uLevel.value = u.level;
+      uWaktu.value = String(u.waktu_menit);
+      uToken.value = u.token_kode;
+      uBuka.value = toWitaInput(u.jadwal_buka);
+      uTutup.value = toWitaInput(u.jadwal_tutup);
+      uLulus.value = String(u.nilai_lulus);
+      uAudio.value = String(u.batas_putar_audio);
+      uAcakSoal.checked = u.acak_soal;
+      uAcakOpsi.checked = u.acak_opsi;
+      uPembahasan.checked = u.tampilkan_pembahasan;
+
+      renderMinBagianInputs(u.nilai_min_bagian);
+      renderPesertaCheckboxes(new Set(res.data.peserta_ids));
+      await loadBankSoal();
+
+      const bankMap = new Map(bankSoal.map((s) => [s.id, s]));
+      selectedSoal = (res.data.soal_terpilih ?? []).map((st) => {
+        const info = bankMap.get(st.soal_id);
+        return {
+          soal_id: st.soal_id,
+          teks_soal: info?.teks_soal ?? '(Soal)',
+          bagian: info?.bagian ?? '-',
+          nilai: Number(st.nilai),
+        };
+      });
+      renderBankPicker();
+      renderSelectedSoal();
+      formCard.classList.remove('hidden');
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Pratinjau Ujian
+    const previewModal = document.getElementById('preview-modal')!;
+    const previewTitle = document.getElementById('preview-title')!;
+    const previewMeta = document.getElementById('preview-meta')!;
+    const previewBody = document.getElementById('preview-body')!;
+    const previewCounter = document.getElementById('preview-counter')!;
+    const prevQBtn = document.getElementById('prev-q-btn') as HTMLButtonElement;
+    const nextQBtn = document.getElementById('next-q-btn') as HTMLButtonElement;
+    let previewQuestions: Array<{ urutan: number; nilai: number; bagian: string; teks_soal: string; opsi: Array<{ id: string; teks: string }>; gambar_url: string | null; audio_url: string | null }> = [];
+    let previewIdx = 0;
+
+    function renderPreviewQuestion() {
+      if (previewQuestions.length === 0) {
+        previewBody.innerHTML = '<p class="muted">Ujian ini belum memiliki soal.</p>';
+        previewCounter.textContent = '0 / 0';
+        prevQBtn.disabled = true;
+        nextQBtn.disabled = true;
+        return;
+      }
+      const q = previewQuestions[previewIdx];
+      previewCounter.textContent = `Soal ${previewIdx + 1} dari ${previewQuestions.length}`;
+      prevQBtn.disabled = previewIdx === 0;
+      nextQBtn.disabled = previewIdx === previewQuestions.length - 1;
+
+      previewBody.innerHTML = '';
+      const badge = document.createElement('div');
+      badge.className = 'badge';
+      badge.style.marginBottom = '0.6rem';
+      badge.textContent = `${q.bagian} • Nilai: ${q.nilai}`;
+      previewBody.appendChild(badge);
+
+      const teks = document.createElement('p');
+      teks.style.fontSize = '1.08rem';
+      teks.style.whiteSpace = 'pre-wrap';
+      teks.textContent = q.teks_soal;
+      previewBody.appendChild(teks);
+
+      if (q.gambar_url) {
+        const img = document.createElement('img');
+        img.src = q.gambar_url;
+        img.alt = 'Gambar pratinjau';
+        img.style.maxHeight = '220px';
+        img.style.borderRadius = '6px';
+        img.style.marginBottom = '0.75rem';
+        img.style.display = 'block';
+        previewBody.appendChild(img);
+      }
+
+      if (q.audio_url) {
+        const aud = document.createElement('audio');
+        aud.src = q.audio_url;
+        aud.controls = true;
+        aud.style.width = '100%';
+        aud.style.marginBottom = '0.75rem';
+        previewBody.appendChild(aud);
+      }
+
+      const opts = document.createElement('div');
+      opts.className = 'form-grid';
+      for (const o of q.opsi) {
+        const lbl = document.createElement('label');
+        lbl.className = 'pick-item';
+        lbl.style.justifyContent = 'flex-start';
+        lbl.style.cursor = 'pointer';
+        const r = document.createElement('input');
+        r.type = 'radio';
+        r.name = 'preview_opt';
+        r.style.width = '20px';
+        r.style.height = '20px';
+        const sp = document.createElement('span');
+        sp.textContent = `${o.id}. ${o.teks}`;
+        lbl.append(r, sp);
+        opts.appendChild(lbl);
+      }
+      previewBody.appendChild(opts);
+    }
+
+    async function openPreview(id: string) {
+      const res = await callFunction<{ ujian: UjianRow; soal: typeof previewQuestions }>('guru-ujian', {
+        action: 'preview',
+        id,
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal membuka pratinjau.');
+        return;
+      }
+      previewTitle.textContent = `Pratinjau: ${res.data.ujian.judul}`;
+      previewMeta.textContent = `${res.data.ujian.jenis}${res.data.ujian.level ? ` ${res.data.ujian.level}` : ''} • ${res.data.ujian.waktu_menit} menit`;
+      previewQuestions = res.data.soal ?? [];
+      previewIdx = 0;
+      renderPreviewQuestion();
+      previewModal.classList.remove('hidden');
+    }
+
+    prevQBtn.addEventListener('click', () => {
+      if (previewIdx > 0) { previewIdx--; renderPreviewQuestion(); }
+    });
+    nextQBtn.addEventListener('click', () => {
+      if (previewIdx < previewQuestions.length - 1) { previewIdx++; renderPreviewQuestion(); }
+    });
+    document.getElementById('btn-close-preview')!.addEventListener('click', () => {
+      previewModal.classList.add('hidden');
+    });
+
+    // Event Listeners
+    document.getElementById('btn-buat-ujian')!.addEventListener('click', openNewForm);
+    document.getElementById('btn-tutup-form')!.addEventListener('click', () => formCard.classList.add('hidden'));
+    document.getElementById('btn-acak-token')!.addEventListener('click', () => { uToken.value = genToken(); });
+    document.getElementById('btn-apply-nilai')!.addEventListener('click', () => {
+      const val = Math.max(0, Number((document.getElementById('bulk-nilai') as HTMLInputElement).value || 0));
+      for (const s of selectedSoal) s.nilai = val;
+      renderSelectedSoal();
+    });
+    document.getElementById('btn-pilih-semua')!.addEventListener('click', () => {
+      pesertaListEl.querySelectorAll<HTMLInputElement>('.peserta-cb').forEach((c) => { c.checked = true; });
+    });
+    document.getElementById('btn-kosong-peserta')!.addEventListener('click', () => {
+      pesertaListEl.querySelectorAll<HTMLInputElement>('.peserta-cb').forEach((c) => { c.checked = false; });
+    });
+
+    uKelas.addEventListener('change', () => renderPesertaCheckboxes());
+    uJenis.addEventListener('change', async () => {
+      uAudio.value = uJenis.value === 'JFT' ? '2' : '1';
+      renderMinBagianInputs();
+      await loadBankSoal();
+    });
+    uLevel.addEventListener('change', async () => {
+      selectedSoal = [];
+      renderSelectedSoal();
+      await loadBankSoal();
+    });
+    bankFilterBagian.addEventListener('change', renderBankPicker);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+
+      const minBagian: Record<string, number> = {};
+      uMinBagianGrid.querySelectorAll<HTMLInputElement>('input[data-min-bagian]').forEach((inp) => {
+        if (inp.value !== '') minBagian[inp.dataset.minBagian!] = Number(inp.value);
+      });
+
+      const pesertaIds = Array.from(pesertaListEl.querySelectorAll<HTMLInputElement>('.peserta-cb:checked')).map((c) => c.value);
+
+      const res = await callFunction('guru-ujian', {
+        action: 'save',
+        id: uId.value || null,
+        judul: uJudul.value.trim(),
+        jenis: uJenis.value,
+        level: uJenis.value === 'JLPT' ? uLevel.value : null,
+        kelas_id: uKelas.value,
+        waktu_menit: Number(uWaktu.value),
+        jadwal_buka: fromWitaInput(uBuka.value),
+        jadwal_tutup: fromWitaInput(uTutup.value),
+        token_kode: uToken.value.trim().toUpperCase(),
+        nilai_lulus: Number(uLulus.value),
+        nilai_min_bagian: Object.keys(minBagian).length > 0 ? minBagian : null,
+        batas_putar_audio: Number(uAudio.value),
+        acak_soal: uAcakSoal.checked,
+        acak_opsi: uAcakOpsi.checked,
+        tampilkan_pembahasan: uPembahasan.checked,
+        status: submitStatus,
+        soal_items: selectedSoal.map((s) => ({ soal_id: s.soal_id, nilai: s.nilai })),
+        peserta_ids: pesertaIds,
+      });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal menyimpan ujian.');
+        return;
+      }
+
+      formCard.classList.add('hidden');
+      showAlert(alertEl, `Ujian berhasil disimpan (${submitStatus}).`, 'success');
+      await loadUjianList();
+    });
+
+    function switchTab(jenis: 'JFT' | 'JLPT') {
+      activeTab = jenis;
+      tabJft.setAttribute('aria-selected', String(jenis === 'JFT'));
+      tabJlpt.setAttribute('aria-selected', String(jenis === 'JLPT'));
+      formCard.classList.add('hidden');
+      loadUjianList();
+    }
+
+    tabJft.addEventListener('click', () => switchTab('JFT'));
+    tabJlpt.addEventListener('click', () => switchTab('JLPT'));
+
+    await loadUjianList();
+  }
+</script>

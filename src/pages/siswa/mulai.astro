@@ -1,0 +1,151 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Mulai Ujian — Siswa">
+  <div class="container-narrow" style="max-width:580px;">
+    <div class="card anim-fade-up">
+      <div class="row-between" style="margin-bottom:0.75rem;">
+        <h1 class="page-title" style="margin:0;">Persiapan Ujian <span class="jp-sub">試験開始</span></h1>
+        <a href="/siswa" class="btn btn-outline btn-sm">Kembali</a>
+      </div>
+
+      <div id="mulai-alert" class="alert hidden" role="alert"></div>
+
+      <div class="section-box" style="margin-bottom:1rem;">
+        <h2 class="section-box-title">Aturan Pengerjaan</h2>
+        <ul style="margin:0;padding-left:1.25rem;font-size:0.92rem;display:grid;gap:0.35rem;">
+          <li>Waktu dihitung oleh server begitu Anda menekan tombol <strong>Mulai Ujian</strong>.</li>
+          <li>Anda bebas berpindah ke semua soal dan mengubah jawaban sebelum waktu habis atau menekan Selesai.</li>
+          <li>Jika aturan keluar aktif: pindah tab/aplikasi, keluar layar penuh, atau menutup ujian akan <strong>mengunci ujian</strong>.</li>
+          <li>Jika koneksi internet terputus, jawaban disimpan sementara dan dikirim ulang saat tersambung.</li>
+        </ul>
+      </div>
+
+      <form id="mulai-form" class="form-grid">
+        <div class="field">
+          <label for="token_input">Token Ujian dari Guru</label>
+          <input
+            id="token_input"
+            class="input"
+            required
+            placeholder="Masukkan token"
+            style="text-transform:uppercase;letter-spacing:0.12em;font-weight:700;"
+          />
+        </div>
+
+        <label class="row" style="cursor:pointer;">
+          <input type="checkbox" id="agree_cb" required style="width:22px;height:22px;" />
+          <span>Saya telah membaca aturan dan siap memulai ujian.</span>
+        </label>
+
+        <div id="preload-box" class="alert hidden" role="status">
+          <div id="preload-text">Menyiapkan gambar dan audio...</div>
+        </div>
+
+        <button type="submit" id="btn-mulai" class="btn btn-primary">Mulai Ujian</button>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  const user = await requirePageAuth(['siswa']);
+  if (user) {
+    const params = new URLSearchParams(window.location.search);
+    const ujianId = params.get('id');
+    const alertEl = document.getElementById('mulai-alert');
+    const form = document.getElementById('mulai-form') as HTMLFormElement;
+    const btn = document.getElementById('btn-mulai') as HTMLButtonElement;
+    const preloadBox = document.getElementById('preload-box')!;
+    const preloadText = document.getElementById('preload-text')!;
+
+    if (!ujianId) {
+      showAlert(alertEl, 'ID ujian tidak ditemukan.');
+      form.classList.add('hidden');
+    }
+
+    async function preloadMedia(items: Array<{ type: 'image' | 'audio'; url: string }>) {
+      if (items.length === 0) return;
+      preloadBox.classList.remove('hidden');
+      let loaded = 0;
+      const updateText = () => {
+        preloadText.textContent = `Memuat media soal (${loaded}/${items.length}) sebelum waktu berjalan...`;
+      };
+      updateText();
+
+      await Promise.all(
+        items.map(
+          (m) =>
+            new Promise<void>((resolve) => {
+              if (m.type === 'image') {
+                const img = new Image();
+                img.onload = img.onerror = () => { loaded++; updateText(); resolve(); };
+                img.src = m.url;
+              } else {
+                const aud = new Audio();
+                const done = () => { loaded++; updateText(); resolve(); };
+                aud.oncanplaythrough = done;
+                aud.onerror = done;
+                aud.preload = 'auto';
+                aud.src = m.url;
+                setTimeout(done, 8000);
+              }
+            }),
+        ),
+      );
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      if (!ujianId) return;
+
+      const token = (document.getElementById('token_input') as HTMLInputElement).value.trim().toUpperCase();
+      const agree = (document.getElementById('agree_cb') as HTMLInputElement).checked;
+      if (!token || !agree) {
+        showAlert(alertEl, 'Masukkan token ujian dan centang persetujuan.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa token & menyiapkan media...';
+
+      const prep = await callFunction<{
+        media_urls: Array<{ type: 'image' | 'audio'; url: string }>;
+      }>('ujian-mulai', { action: 'prepare', ujian_id: ujianId, token });
+
+      if (!prep.ok) {
+        btn.disabled = false;
+        btn.textContent = 'Mulai Ujian';
+        showAlert(alertEl, prep.data.error ?? 'Gagal menyiapkan ujian.');
+        return;
+      }
+
+      await preloadMedia(prep.data.media_urls ?? []);
+
+      btn.textContent = 'Memulai ujian...';
+      const deviceToken = localStorage.getItem(`ats_dev_${ujianId}`) || crypto.randomUUID();
+      localStorage.setItem(`ats_dev_${ujianId}`, deviceToken);
+
+      const start = await callFunction('ujian-mulai', {
+        action: 'start',
+        ujian_id: ujianId,
+        token,
+        device_token: deviceToken,
+      });
+
+      if (!start.ok) {
+        btn.disabled = false;
+        btn.textContent = 'Mulai Ujian';
+        showAlert(alertEl, start.data.error ?? 'Gagal memulai ujian.');
+        return;
+      }
+
+      window.location.href = `/siswa/ujian?id=${encodeURIComponent(ujianId)}`;
+    });
+  }
+</script>

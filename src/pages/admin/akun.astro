@@ -1,0 +1,502 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Kelola Akun — Admin">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Kelola Akun <span class="jp-sub">アカウント管理</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Satu akun satu peran. Akun baru wajib ganti PIN saat login pertama.</p>
+      </div>
+      <a href="/admin" class="btn btn-outline">Kembali ke Panel</a>
+    </div>
+
+    <div id="akun-alert" class="alert hidden" role="alert"></div>
+    <div id="pin-once-box" class="alert alert-warn hidden" role="status"></div>
+
+    <div class="card">
+      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Tambah Akun Baru</h2>
+      <form id="create-akun-form" class="grid-2">
+        <div class="field">
+          <label for="new_login_id">ID Pengguna</label>
+          <input id="new_login_id" class="input" required placeholder="Contoh: siswa01" />
+        </div>
+        <div class="field">
+          <label for="new_nama">Nama Lengkap</label>
+          <input id="new_nama" class="input" required placeholder="Nama peserta / sensei" />
+        </div>
+        <div class="field">
+          <label for="new_peran">Peran</label>
+          <select id="new_peran" class="select">
+            <option value="siswa">Siswa</option>
+            <option value="guru">Guru (Sensei)</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="field" id="new_kelas_wrap">
+          <div class="row-between">
+            <label for="new_kelas_id">Kelas (untuk Siswa)</label>
+            <button type="button" id="btn-quick-kelas" class="btn btn-outline btn-sm" style="min-height:32px;padding:0.2rem 0.55rem;font-size:0.8rem;">+ Tambah Kelas</button>
+          </div>
+          <select id="new_kelas_id" class="select">
+            <option value="">-- Tanpa Kelas --</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="new_pin">PIN Awal (kosongkan untuk acak 6 angka)</label>
+          <input id="new_pin" class="input" inputmode="numeric" maxlength="6" placeholder="Otomatis acak" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">Buat Akun</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Impor Akun Siswa dari Excel</h2>
+        <div class="row">
+          <button type="button" id="btn-quick-kelas-2" class="btn btn-outline btn-sm">+ Tambah Kelas</button>
+          <a href="/templates/template-import-siswa.xlsx" download="template-import-siswa.xlsx" class="btn btn-outline btn-sm">Unduh Template (.xlsx)</a>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        Kolom wajib: <code>login_id</code>, <code>nama</code>. Kolom opsional: <code>kelas</code> (nama kelas persis), <code>pin</code> (6 angka; kosongkan untuk PIN acak).
+      </p>
+      <div class="row">
+        <input id="excel_file" type="file" accept=".xlsx,.xls,.csv" class="input" style="max-width:340px;" />
+        <button type="button" id="btn-import-excel" class="btn btn-primary" disabled>Impor Siswa</button>
+        <button type="button" id="btn-dl-import-pins" class="btn btn-outline hidden">Unduh PIN Sementara (CSV)</button>
+      </div>
+      <div id="import-result" class="muted" style="margin-top:0.75rem;"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Daftar Akun</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nama</th>
+              <th>Peran</th>
+              <th>Kelas</th>
+              <th>Status</th>
+              <th>Wajib Ganti PIN</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="akun-tbody">
+            <tr><td colspan="7" class="muted">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Akun -->
+  <div id="edit-akun-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-akun-title">
+    <div class="modal-panel" style="max-width:460px;">
+      <h2 class="card-title" id="edit-akun-title" style="margin-bottom:0.85rem;">Ubah Data Akun</h2>
+      <form id="edit-akun-form" class="form-grid">
+        <input type="hidden" id="ea_id" />
+        <input type="hidden" id="ea_aktif" />
+        <div class="field">
+          <label for="ea_nama">Nama Lengkap</label>
+          <input id="ea_nama" class="input" required />
+        </div>
+        <div class="field">
+          <label for="ea_peran">Peran</label>
+          <select id="ea_peran" class="select">
+            <option value="siswa">Siswa</option>
+            <option value="guru">Guru (Sensei)</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="field" id="ea_kelas_wrap">
+          <label for="ea_kelas_id">Kelas (untuk Siswa)</label>
+          <select id="ea_kelas_id" class="select">
+            <option value="">-- Tanpa Kelas --</option>
+          </select>
+        </div>
+        <div class="row-between">
+          <button type="button" id="btn-ea-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- Modal Tambah Kelas Cepat -->
+  <div id="quick-kelas-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qk-title">
+    <div class="modal-panel" style="max-width:420px;">
+      <h2 class="card-title" id="qk-title" style="margin-bottom:0.85rem;">Tambah Kelas Baru</h2>
+      <form id="quick-kelas-form" class="form-grid">
+        <div class="field">
+          <label for="qk_nama">Nama Kelas</label>
+          <input id="qk_nama" class="input" required placeholder="Contoh: N5-A" />
+        </div>
+        <div class="field">
+          <label for="qk_ket">Keterangan (Opsional)</label>
+          <input id="qk_ket" class="input" placeholder="Contoh: Kelas Pagi" />
+        </div>
+        <div class="row-between">
+          <button type="button" id="btn-qk-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan & Pilih</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { downloadCsv, hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  interface KelasRow { id: string; nama: string; }
+  interface AkunRow {
+    id: string;
+    login_id: string;
+    nama: string;
+    peran: 'siswa' | 'guru' | 'admin';
+    kelas_id: string | null;
+    aktif: boolean;
+    wajib_ganti_pin: boolean;
+  }
+
+  const user = await requirePageAuth(['admin']);
+  if (user) {
+    const alertEl = document.getElementById('akun-alert');
+    const pinOnceBox = document.getElementById('pin-once-box');
+    const tbody = document.getElementById('akun-tbody')!;
+    const kelasSelect = document.getElementById('new_kelas_id') as HTMLSelectElement;
+    const peranSelect = document.getElementById('new_peran') as HTMLSelectElement;
+    const kelasWrap = document.getElementById('new_kelas_wrap')!;
+
+    const eaModal = document.getElementById('edit-akun-modal')!;
+    const eaForm = document.getElementById('edit-akun-form') as HTMLFormElement;
+    const eaId = document.getElementById('ea_id') as HTMLInputElement;
+    const eaAktif = document.getElementById('ea_aktif') as HTMLInputElement;
+    const eaNama = document.getElementById('ea_nama') as HTMLInputElement;
+    const eaPeran = document.getElementById('ea_peran') as HTMLSelectElement;
+    const eaKelas = document.getElementById('ea_kelas_id') as HTMLSelectElement;
+    const eaKelasWrap = document.getElementById('ea_kelas_wrap')!;
+
+    peranSelect.addEventListener('change', () => {
+      kelasWrap.classList.toggle('hidden', peranSelect.value !== 'siswa');
+    });
+    eaPeran.addEventListener('change', () => {
+      eaKelasWrap.classList.toggle('hidden', eaPeran.value !== 'siswa');
+    });
+
+    let kelasList: KelasRow[] = [];
+
+    async function loadData() {
+      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
+        action: 'list_data',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+
+      kelasList = res.data.kelas ?? [];
+      kelasSelect.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
+      eaKelas.innerHTML = '<option value="">-- Tanpa Kelas --</option>';
+      for (const k of kelasList) {
+        const opt = document.createElement('option');
+        opt.value = k.id;
+        opt.textContent = k.nama;
+        kelasSelect.appendChild(opt);
+        eaKelas.appendChild(opt.cloneNode(true));
+      }
+
+      const kelasMap = new Map(kelasList.map((k) => [k.id, k.nama]));
+      tbody.innerHTML = '';
+      const akunList = res.data.akun ?? [];
+      if (akunList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">Belum ada akun.</td></tr>';
+        return;
+      }
+
+      for (const a of akunList) {
+        const tr = document.createElement('tr');
+
+        const tdId = document.createElement('td');
+        tdId.textContent = a.login_id;
+        const tdNama = document.createElement('td');
+        tdNama.textContent = a.nama;
+        const tdPeran = document.createElement('td');
+        tdPeran.textContent = a.peran;
+        const tdKelas = document.createElement('td');
+        tdKelas.textContent = a.kelas_id ? (kelasMap.get(a.kelas_id) ?? '-') : '-';
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = a.aktif ? 'badge badge-ok' : 'badge badge-danger';
+        badge.textContent = a.aktif ? 'Aktif' : 'Nonaktif';
+        tdStatus.appendChild(badge);
+
+        const tdPin = document.createElement('td');
+        tdPin.textContent = a.wajib_ganti_pin ? 'Ya' : 'Tidak';
+
+        const tdAksi = document.createElement('td');
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'row';
+
+        const btnReset = document.createElement('button');
+        btnReset.type = 'button';
+        btnReset.className = 'btn btn-outline btn-sm';
+        btnReset.textContent = 'Reset PIN';
+        btnReset.addEventListener('click', async () => {
+          hideAlert(alertEl);
+          const r = await callFunction<{ pin_sementara: string }>('admin-kelola', {
+            action: 'reset_pin',
+            id: a.id,
+          });
+          if (!r.ok) {
+            showAlert(alertEl, r.data.error ?? 'Gagal reset PIN.');
+            return;
+          }
+          showAlert(
+            pinOnceBox,
+            `PIN sementara baru untuk ${a.login_id}: ${r.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
+            'warn',
+          );
+          await loadData();
+        });
+
+        const btnToggle = document.createElement('button');
+        btnToggle.type = 'button';
+        btnToggle.className = 'btn btn-outline btn-sm';
+        btnToggle.textContent = a.aktif ? 'Nonaktifkan' : 'Aktifkan';
+        btnToggle.addEventListener('click', async () => {
+          hideAlert(alertEl);
+          const r = await callFunction('admin-kelola', {
+            action: 'update_akun',
+            id: a.id,
+            nama: a.nama,
+            peran: a.peran,
+            kelas_id: a.kelas_id,
+            aktif: !a.aktif,
+          });
+          if (!r.ok) {
+            showAlert(alertEl, r.data.error ?? 'Gagal mengubah status.');
+            return;
+          }
+          await loadData();
+        });
+
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'btn btn-outline btn-sm';
+        btnEdit.textContent = 'Edit';
+        btnEdit.addEventListener('click', () => {
+          eaId.value = a.id;
+          eaAktif.value = String(a.aktif);
+          eaNama.value = a.nama;
+          eaPeran.value = a.peran;
+          eaKelas.value = a.kelas_id || '';
+          eaKelasWrap.classList.toggle('hidden', a.peran !== 'siswa');
+          eaModal.classList.remove('hidden');
+        });
+
+        rowDiv.append(btnEdit, btnReset, btnToggle);
+        tdAksi.appendChild(rowDiv);
+
+        tr.append(tdId, tdNama, tdPeran, tdKelas, tdStatus, tdPin, tdAksi);
+        tbody.appendChild(tr);
+      }
+    }
+
+    const form = document.getElementById('create-akun-form') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      hideAlert(pinOnceBox);
+
+      const loginId = (document.getElementById('new_login_id') as HTMLInputElement).value.trim();
+      const nama = (document.getElementById('new_nama') as HTMLInputElement).value.trim();
+      const peran = peranSelect.value;
+      const kelasId = kelasSelect.value || null;
+      const pin = (document.getElementById('new_pin') as HTMLInputElement).value.trim();
+
+      const res = await callFunction<{ pin_sementara: string }>('admin-kelola', {
+        action: 'create_akun',
+        login_id: loginId,
+        nama,
+        peran,
+        kelas_id: kelasId,
+        pin: pin || undefined,
+      });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal membuat akun.');
+        return;
+      }
+
+      form.reset();
+      kelasWrap.classList.remove('hidden');
+      showAlert(
+        pinOnceBox,
+        `Akun ${loginId} berhasil dibuat. PIN sementara: ${res.data.pin_sementara} (catat sekarang, hanya tampil sekali).`,
+        'warn',
+      );
+      await loadData();
+    });
+
+    document.getElementById('btn-ea-cancel')!.addEventListener('click', () => {
+      eaModal.classList.add('hidden');
+    });
+
+    eaForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const r = await callFunction('admin-kelola', {
+        action: 'update_akun',
+        id: eaId.value,
+        nama: eaNama.value.trim(),
+        peran: eaPeran.value,
+        kelas_id: eaPeran.value === 'siswa' ? (eaKelas.value || null) : null,
+        aktif: eaAktif.value === 'true',
+      });
+      if (!r.ok) {
+        showAlert(alertEl, r.data.error ?? 'Gagal mengubah akun.');
+        return;
+      }
+      eaModal.classList.add('hidden');
+      showAlert(alertEl, 'Data akun diperbarui.', 'success');
+      await loadData();
+    });
+
+    // Tambah Kelas Cepat (langsung muncul di list pilihan)
+    const qkModal = document.getElementById('quick-kelas-modal')!;
+    const qkForm = document.getElementById('quick-kelas-form') as HTMLFormElement;
+    const qkNama = document.getElementById('qk_nama') as HTMLInputElement;
+    const qkKet = document.getElementById('qk_ket') as HTMLInputElement;
+
+    const openQuickKelas = () => {
+      qkForm.reset();
+      qkModal.classList.remove('hidden');
+      qkNama.focus();
+    };
+    document.getElementById('btn-quick-kelas')!.addEventListener('click', openQuickKelas);
+    document.getElementById('btn-quick-kelas-2')!.addEventListener('click', openQuickKelas);
+    document.getElementById('btn-qk-cancel')!.addEventListener('click', () => {
+      qkModal.classList.add('hidden');
+    });
+
+    qkForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const r = await callFunction<{ kelas: KelasRow }>('admin-kelola', {
+        action: 'create_kelas',
+        nama: qkNama.value.trim(),
+        keterangan: qkKet.value.trim(),
+      });
+      if (!r.ok) {
+        showAlert(alertEl, r.data.error ?? 'Gagal menambahkan kelas.');
+        return;
+      }
+      qkModal.classList.add('hidden');
+      await loadData();
+      if (r.data.kelas?.id) {
+        kelasSelect.value = r.data.kelas.id;
+        eaKelas.value = r.data.kelas.id;
+      }
+      showAlert(alertEl, `Kelas "${r.data.kelas?.nama}" ditambahkan dan tersedia di pilihan.`, 'success');
+    });
+
+    // Impor Excel Akun Siswa
+    const excelFile = document.getElementById('excel_file') as HTMLInputElement;
+    const btnImport = document.getElementById('btn-import-excel') as HTMLButtonElement;
+    const btnDlPins = document.getElementById('btn-dl-import-pins') as HTMLButtonElement;
+    const importResult = document.getElementById('import-result')!;
+    let parsedRows: Array<Record<string, unknown>> = [];
+    let lastCreatedPins: Array<{ login_id: string; nama: string; kelas: string; pin_sementara: string }> = [];
+
+    excelFile.addEventListener('change', async () => {
+      const file = excelFile.files?.[0];
+      parsedRows = [];
+      btnImport.disabled = true;
+      if (!file) return;
+
+      try {
+        const XLSX = await import('xlsx');
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+        parsedRows = raw
+          .map((r) => {
+            const norm: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(r)) {
+              norm[k.trim().toLowerCase().replace(/\s+/g, '_')] = v;
+            }
+            const rawPin = String(norm.pin ?? '').trim();
+            const pinNormalized = /^\d{1,6}$/.test(rawPin) ? rawPin.padStart(6, '0') : rawPin;
+            return {
+              login_id: String(norm.login_id ?? norm.id ?? norm.id_siswa ?? norm.nis ?? '').trim(),
+              nama: String(norm.nama ?? norm.nama_lengkap ?? '').trim(),
+              kelas: String(norm.kelas ?? norm.nama_kelas ?? '').trim(),
+              pin: pinNormalized,
+            };
+          })
+          .filter((r) => r.login_id || r.nama);
+        importResult.textContent = `Siap mengimpor ${parsedRows.length} baris dari "${file.name}".`;
+        btnImport.disabled = parsedRows.length === 0;
+      } catch {
+        showAlert(alertEl, 'Gagal membaca berkas Excel.');
+      }
+    });
+
+    btnImport.addEventListener('click', async () => {
+      if (parsedRows.length === 0) return;
+      hideAlert(alertEl);
+      btnImport.disabled = true;
+      btnImport.textContent = 'Mengimpor...';
+
+      const res = await callFunction<{
+        created: Array<{ login_id: string; nama: string; kelas: string; pin_sementara: string }>;
+        errors: Array<{ baris: number; login_id: string; error: string }>;
+      }>('admin-kelola', {
+        action: 'bulk_create_siswa',
+        rows: parsedRows,
+      });
+
+      btnImport.textContent = 'Impor Siswa';
+      btnImport.disabled = false;
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal mengimpor siswa.');
+        return;
+      }
+
+      const created = res.data.created ?? [];
+      const errors = res.data.errors ?? [];
+      lastCreatedPins = created;
+      btnDlPins.classList.toggle('hidden', created.length === 0);
+
+      let msg = `Berhasil membuat ${created.length} akun siswa.`;
+      if (errors.length > 0) {
+        msg += ` Gagal ${errors.length} baris: ` + errors.slice(0, 5).map((er) => `Baris ${er.baris} (${er.login_id}): ${er.error}`).join('; ');
+      }
+      importResult.textContent = msg;
+      showAlert(alertEl, msg, created.length > 0 ? 'success' : 'error');
+      excelFile.value = '';
+      parsedRows = [];
+      await loadData();
+    });
+
+    btnDlPins.addEventListener('click', () => {
+      if (lastCreatedPins.length === 0) return;
+      downloadCsv(
+        'pin-sementara-siswa.csv',
+        ['Login ID', 'Nama', 'Kelas', 'PIN Sementara'],
+        lastCreatedPins.map((c) => [c.login_id, c.nama, c.kelas, c.pin_sementara]),
+      );
+    });
+
+    await loadData();
+  }
+</script>

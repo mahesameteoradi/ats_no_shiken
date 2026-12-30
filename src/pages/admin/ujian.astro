@@ -1,0 +1,193 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Aturan Ujian & Penguncian — Admin">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Aturan Keluar & Penguncian <span class="jp-sub">試験ルール管理</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Matikan/aktifkan aturan keluar per ujian atau batalkan penguncian siswa (alasan wajib dicatat).</p>
+      </div>
+      <a href="/admin" class="btn btn-outline">Kembali</a>
+    </div>
+
+    <div id="admin-ujian-alert" class="alert hidden" role="alert"></div>
+
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:0.85rem;">Peserta Sedang Terkunci</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Siswa</th>
+              <th>Ujian</th>
+              <th>Sisa Waktu</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="locked-tbody">
+            <tr><td colspan="4" class="muted">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:0.85rem;">Aturan Keluar per Ujian</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Judul Ujian</th>
+              <th>Jenis</th>
+              <th>Kelas</th>
+              <th>Aturan Keluar</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="aturan-tbody">
+            <tr><td colspan="5" class="muted">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { formatCountdown } from '@/scripts/exam-client';
+  import { hideAlert, showAlert, uiPrompt } from '@/scripts/ui-utils';
+
+  interface UjianRow {
+    id: string;
+    judul: string;
+    jenis: string;
+    level: string | null;
+    aturan_keluar_aktif: boolean;
+    kelas: { nama: string } | null;
+  }
+  interface LockedRow {
+    id: string;
+    sisa_detik_terkunci: number | null;
+    pengguna: { login_id: string; nama: string } | null;
+    cbt_ujian: { judul: string; jenis: string; level: string | null } | null;
+  }
+
+  const user = await requirePageAuth(['admin']);
+  if (user) {
+    const alertEl = document.getElementById('admin-ujian-alert');
+    const lockedBody = document.getElementById('locked-tbody')!;
+    const aturanBody = document.getElementById('aturan-tbody')!;
+
+    async function loadAll() {
+      const res = await callFunction<{ ujian: UjianRow[]; terkunci: LockedRow[] }>('admin-ujian', {
+        action: 'list',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+
+      const locked = res.data.terkunci ?? [];
+      lockedBody.innerHTML = '';
+      if (locked.length === 0) {
+        lockedBody.innerHTML = '<tr><td colspan="4" class="muted">Tidak ada peserta terkunci.</td></tr>';
+      } else {
+        for (const l of locked) {
+          const tr = document.createElement('tr');
+          const tdS = document.createElement('td');
+          tdS.textContent = `${l.pengguna?.nama ?? '-'} (${l.pengguna?.login_id ?? '-'})`;
+          const tdU = document.createElement('td');
+          tdU.textContent = l.cbt_ujian?.judul ?? '-';
+          const tdW = document.createElement('td');
+          tdW.textContent = l.sisa_detik_terkunci !== null ? formatCountdown(l.sisa_detik_terkunci) : '-';
+          const tdA = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-primary btn-sm';
+          btn.textContent = 'Batalkan Penguncian';
+          btn.addEventListener('click', async () => {
+            const alasan = await uiPrompt({
+              title: 'Batalkan Penguncian Siswa',
+              message: `${l.pengguna?.nama ?? ''} (${l.pengguna?.login_id ?? ''}) — ${l.cbt_ujian?.judul ?? ''}`,
+              placeholder: 'Masukkan alasan pembatalan penguncian (wajib)',
+              confirmText: 'Batalkan Penguncian',
+            });
+            if (!alasan) return;
+            hideAlert(alertEl);
+            const r = await callFunction('admin-ujian', {
+              action: 'batal_kunci',
+              peserta_id: l.id,
+              alasan,
+            });
+            if (!r.ok) {
+              showAlert(alertEl, r.data.error ?? 'Gagal membatalkan penguncian.');
+              return;
+            }
+            showAlert(alertEl, 'Penguncian dibatalkan.', 'success');
+            await loadAll();
+          });
+          tdA.appendChild(btn);
+          tr.append(tdS, tdU, tdW, tdA);
+          lockedBody.appendChild(tr);
+        }
+      }
+
+      const ujianList = res.data.ujian ?? [];
+      aturanBody.innerHTML = '';
+      if (ujianList.length === 0) {
+        aturanBody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada ujian.</td></tr>';
+      } else {
+        for (const u of ujianList) {
+          const tr = document.createElement('tr');
+          const tdJ = document.createElement('td');
+          tdJ.textContent = u.judul;
+          const tdJenis = document.createElement('td');
+          tdJenis.textContent = u.level ? `${u.jenis} ${u.level}` : u.jenis;
+          const tdK = document.createElement('td');
+          tdK.textContent = u.kelas?.nama ?? '-';
+          const tdSt = document.createElement('td');
+          const b = document.createElement('span');
+          b.className = u.aturan_keluar_aktif ? 'badge badge-ok' : 'badge badge-warn';
+          b.textContent = u.aturan_keluar_aktif ? 'Aktif' : 'Dimatikan';
+          tdSt.appendChild(b);
+
+          const tdAk = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-outline btn-sm';
+          btn.textContent = u.aturan_keluar_aktif ? 'Matikan Aturan' : 'Aktifkan Aturan';
+          btn.addEventListener('click', async () => {
+            const alasan = await uiPrompt({
+              title: u.aturan_keluar_aktif ? 'Matikan Aturan Keluar' : 'Aktifkan Aturan Keluar',
+              message: `Ujian: ${u.judul}`,
+              placeholder: 'Masukkan alasan perubahan aturan keluar (wajib)',
+              confirmText: 'Simpan Perubahan',
+            });
+            if (!alasan) return;
+            hideAlert(alertEl);
+            const r = await callFunction('admin-ujian', {
+              action: 'toggle_aturan',
+              ujian_id: u.id,
+              aktif: !u.aturan_keluar_aktif,
+              alasan,
+            });
+            if (!r.ok) {
+              showAlert(alertEl, r.data.error ?? 'Gagal mengubah aturan.');
+              return;
+            }
+            showAlert(alertEl, 'Aturan keluar diperbarui.', 'success');
+            await loadAll();
+          });
+          tdAk.appendChild(btn);
+          tr.append(tdJ, tdJenis, tdK, tdSt, tdAk);
+          aturanBody.appendChild(tr);
+        }
+      }
+    }
+
+    await loadAll();
+  }
+</script>

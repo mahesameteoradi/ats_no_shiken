@@ -1,0 +1,167 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Ujian Saya — Siswa">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Ujian Saya <span class="jp-sub">試験一覧</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Pilih jenis ujian, siapkan token dari guru, lalu mulai ujian.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Filter Jenis Ujian">
+        <button type="button" class="tab-btn" role="tab" id="tab-all" aria-selected="true">Semua</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="false">JFT-Basic</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT</button>
+      </div>
+    </div>
+
+    <div id="siswa-alert" class="alert hidden" role="alert"></div>
+
+    <div id="siswa-ujian-list" class="form-grid">
+      <div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { formatWita, showAlert } from '@/scripts/ui-utils';
+
+  interface SiswaUjianItem {
+    peserta_id: string;
+    ujian_id: string;
+    status_peserta: 'belum_mulai' | 'mengerjakan' | 'selesai' | 'terkunci';
+    cara_berakhir: string | null;
+    skor_total: number | null;
+    lulus: boolean | null;
+    jumlah_soal: number;
+    ujian: {
+      id: string;
+      judul: string;
+      jenis: 'JFT' | 'JLPT';
+      level: string | null;
+      waktu_menit: number;
+      jadwal_buka: string;
+      jadwal_tutup: string;
+      status: string;
+    };
+  }
+
+  const user = await requirePageAuth(['siswa']);
+  if (user) {
+    let activeFilter: '' | 'JFT' | 'JLPT' = '';
+    const alertEl = document.getElementById('siswa-alert');
+    const listEl = document.getElementById('siswa-ujian-list')!;
+    const tabAll = document.getElementById('tab-all')!;
+    const tabJft = document.getElementById('tab-jft')!;
+    const tabJlpt = document.getElementById('tab-jlpt')!;
+
+    async function loadList() {
+      listEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Memuat daftar ujian...</p></div>';
+      const res = await callFunction<{ ujian: SiswaUjianItem[] }>('siswa-ujian', {
+        jenis: activeFilter || undefined,
+      });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat daftar ujian.');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      const items = res.data.ujian ?? [];
+      listEl.innerHTML = '';
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="card"><p class="muted" style="margin:0;">Belum ada ujian yang ditugaskan kepada Anda.</p></div>';
+        return;
+      }
+
+      for (const item of items) {
+        const u = item.ujian;
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+
+        const left = document.createElement('div');
+        const h2 = document.createElement('h2');
+        h2.className = 'card-title';
+        h2.textContent = u.judul;
+        const sub = document.createElement('div');
+        sub.className = 'muted';
+        sub.textContent = `${u.jenis}${u.level ? ` ${u.level}` : ''} • ${item.jumlah_soal} soal • ${u.waktu_menit} menit`;
+        left.append(h2, sub);
+
+        const badge = document.createElement('span');
+        if (item.status_peserta === 'selesai') {
+          badge.className = 'badge badge-ok';
+          badge.textContent = 'Selesai';
+        } else if (item.status_peserta === 'terkunci') {
+          badge.className = 'badge badge-danger';
+          badge.textContent = 'Terkunci';
+        } else if (item.status_peserta === 'mengerjakan') {
+          badge.className = 'badge badge-warn';
+          badge.textContent = 'Sedang Mengerjakan';
+        } else {
+          badge.className = 'badge';
+          badge.textContent = 'Belum Mulai';
+        }
+
+        header.append(left, badge);
+        card.appendChild(header);
+
+        const footer = document.createElement('div');
+        footer.className = 'row-between';
+
+        const jadwal = document.createElement('div');
+        jadwal.className = 'muted';
+        jadwal.textContent = `Jadwal: ${formatWita(u.jadwal_buka)} s.d. ${formatWita(u.jadwal_tutup)}`;
+
+        const actionDiv = document.createElement('div');
+        if (item.status_peserta === 'belum_mulai') {
+          const a = document.createElement('a');
+          a.href = `/siswa/mulai?id=${encodeURIComponent(u.id)}`;
+          a.className = 'btn btn-primary';
+          a.textContent = 'Masuk & Mulai';
+          actionDiv.appendChild(a);
+        } else if (item.status_peserta === 'mengerjakan') {
+          const a = document.createElement('a');
+          a.href = `/siswa/ujian?id=${encodeURIComponent(u.id)}`;
+          a.className = 'btn btn-primary';
+          a.textContent = 'Lanjutkan Ujian';
+          actionDiv.appendChild(a);
+        } else if (item.status_peserta === 'terkunci') {
+          const span = document.createElement('span');
+          span.className = 'muted';
+          span.textContent = 'Hubungi guru untuk membuka ulang.';
+          actionDiv.appendChild(span);
+        } else {
+          const a = document.createElement('a');
+          a.href = `/siswa/hasil?id=${encodeURIComponent(u.id)}`;
+          a.className = 'btn btn-outline';
+          a.textContent = 'Lihat Hasil';
+          actionDiv.appendChild(a);
+        }
+
+        footer.append(jadwal, actionDiv);
+        card.appendChild(footer);
+        listEl.appendChild(card);
+      }
+    }
+
+    function setTab(filter: '' | 'JFT' | 'JLPT') {
+      activeFilter = filter;
+      tabAll.setAttribute('aria-selected', String(filter === ''));
+      tabJft.setAttribute('aria-selected', String(filter === 'JFT'));
+      tabJlpt.setAttribute('aria-selected', String(filter === 'JLPT'));
+      loadList();
+    }
+
+    tabAll.addEventListener('click', () => setTab(''));
+    tabJft.addEventListener('click', () => setTab('JFT'));
+    tabJlpt.addEventListener('click', () => setTab('JLPT'));
+
+    await loadList();
+  }
+</script>

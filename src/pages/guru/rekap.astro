@@ -1,0 +1,56 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Rekap Nilai & CSV — Guru">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Rekap Nilai & CSV <span class="jp-sub">成績集計</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Nilai JFT-Basic dan JLPT selalu dipisah. Unduh rekap dalam format CSV.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-csv" class="btn btn-primary" disabled>Unduh CSV</button>
+        <a href="/guru" class="btn btn-outline">Kembali</a>
+      </div>
+    </div>
+
+    <div id="rekap-alert" class="alert hidden" role="alert"></div>
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="row-between">
+        <div class="row">
+          <div class="tabs" role="tablist" aria-label="Jenis Ujian">
+            <button type="button" class="tab-btn" role="tab" id="tab-jft" aria-selected="true">JFT-Basic</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-jlpt" aria-selected="false">JLPT</button>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Mode Rekap">
+            <button type="button" class="tab-btn" role="tab" id="mode-ujian" aria-selected="true">Per Ujian</button>
+            <button type="button" class="tab-btn" role="tab" id="mode-siswa" aria-selected="false">Per Siswa</button>
+          </div>
+        </div>
+        <select id="select-target" class="select" style="max-width:340px;"></select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead id="rekap-thead"></thead>
+          <tbody id="rekap-tbody">
+            <tr><td class="muted">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { requirePageAuth } from '@/scripts/auth';
+  import { initRekapPage } from '@/scripts/rekap-client';
+
+  const user = await requirePageAuth(['guru']);
+  if (user) {
+    initRekapPage();
+  }
+</script>

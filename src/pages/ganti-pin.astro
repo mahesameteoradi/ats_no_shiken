@@ -1,0 +1,130 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Ganti PIN">
+  <div class="container-narrow">
+    <div class="card">
+      <h1 class="page-title">Ganti PIN <span class="jp-sub">暗証番号変更</span></h1>
+      <p class="page-subtitle" id="pin-subtitle">Perbarui PIN 6 angka Anda.</p>
+
+      <div id="pin-alert" class="alert hidden" role="alert"></div>
+
+      <form id="pin-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="pin_lama">PIN Lama (6 angka)</label>
+          <input
+            id="pin_lama"
+            type="password"
+            inputmode="numeric"
+            pattern="\d{6}"
+            maxlength="6"
+            class="input"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="pin_baru">PIN Baru (6 angka)</label>
+          <input
+            id="pin_baru"
+            type="password"
+            inputmode="numeric"
+            pattern="\d{6}"
+            maxlength="6"
+            class="input"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="pin_konfirmasi">Ulangi PIN Baru</label>
+          <input
+            id="pin_konfirmasi"
+            type="password"
+            inputmode="numeric"
+            pattern="\d{6}"
+            maxlength="6"
+            class="input"
+            required
+          />
+        </div>
+
+        <div class="row">
+          <button type="submit" id="pin-btn" class="btn btn-primary">Simpan PIN Baru</button>
+          <a href="/" id="pin-back-link" class="btn btn-outline hidden">Kembali</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction, loadSession, saveSession } from '@/scripts/api';
+  import { homePathForRole, requirePageAuth } from '@/scripts/auth';
+  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  const user = await requirePageAuth(undefined, true);
+  if (user) {
+    const subtitle = document.getElementById('pin-subtitle');
+    const backLink = document.getElementById('pin-back-link') as HTMLAnchorElement;
+    if (user.wajib_ganti_pin) {
+      if (subtitle) {
+        subtitle.textContent = 'Login pertama: Anda wajib mengganti PIN sebelum melanjutkan.';
+      }
+    } else if (backLink) {
+      backLink.href = homePathForRole(user.peran);
+      backLink.classList.remove('hidden');
+    }
+
+    const form = document.getElementById('pin-form') as HTMLFormElement;
+    const alertEl = document.getElementById('pin-alert');
+    const btn = document.getElementById('pin-btn') as HTMLButtonElement;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+
+      const pinLama = (document.getElementById('pin_lama') as HTMLInputElement).value.trim();
+      const pinBaru = (document.getElementById('pin_baru') as HTMLInputElement).value.trim();
+      const pinKonf = (document.getElementById('pin_konfirmasi') as HTMLInputElement).value.trim();
+
+      if (!/^\d{6}$/.test(pinLama) || !/^\d{6}$/.test(pinBaru)) {
+        showAlert(alertEl, 'PIN harus berupa 6 angka.');
+        return;
+      }
+      if (pinBaru !== pinKonf) {
+        showAlert(alertEl, 'Konfirmasi PIN baru tidak cocok.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      const res = await callFunction('auth-ganti-pin', {
+        pin_lama: pinLama,
+        pin_baru: pinBaru,
+      });
+
+      btn.disabled = false;
+      btn.textContent = 'Simpan PIN Baru';
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal mengganti PIN.');
+        return;
+      }
+
+      const sess = loadSession();
+      if (sess) {
+        saveSession({
+          ...sess,
+          pengguna: { ...sess.pengguna, wajib_ganti_pin: false },
+        });
+      }
+
+      showAlert(alertEl, 'PIN berhasil diperbarui. Mengalihkan...', 'success');
+      setTimeout(() => {
+        window.location.href = homePathForRole(user.peran);
+      }, 700);
+    });
+  }
+</script>

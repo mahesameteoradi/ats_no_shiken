@@ -1,0 +1,48 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Beranda Guru">
+  <div class="container">
+    <h1 class="page-title">Panel Guru <span class="jp-sub">先生</span></h1>
+    <p class="page-subtitle">Kelola bank soal terpisah (JFT-Basic & JLPT), ujian, pantauan, dan rekap nilai.</p>
+
+    <div class="grid-2">
+      <a href="/guru/soal" class="card">
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h2 class="card-title">Bank Soal</h2>
+          <span class="badge badge-ok">Tersedia</span>
+        </div>
+        <p class="muted" style="margin:0;">Buat dan kelola soal JFT-Basic dan JLPT (N5–N1) dengan teks Jepang, gambar, dan audio.</p>
+      </a>
+
+      <a href="/guru/ujian" class="card">
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h2 class="card-title">Pembuatan Ujian</h2>
+          <span class="badge badge-ok">Tersedia</span>
+        </div>
+        <p class="muted" style="margin:0;">Atur soal, nilai per soal, waktu total, jadwal, peserta, token, dan pratinjau.</p>
+      </a>
+
+      <a href="/guru/pantauan" class="card">
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h2 class="card-title">Pantauan Ujian</h2>
+          <span class="badge badge-ok">Tersedia</span>
+        </div>
+        <p class="muted" style="margin:0;">Pantau peserta aktif, terkunci, dan buka ulang ujian.</p>
+      </a>
+
+      <a href="/guru/rekap" class="card">
+        <div class="row-between" style="margin-bottom:0.35rem;">
+          <h2 class="card-title">Rekap & CSV</h2>
+          <span class="badge badge-ok">Tersedia</span>
+        </div>
+        <p class="muted" style="margin:0;">Lihat rekap nilai per ujian/siswa dan unduh CSV terpisah JFT/JLPT.</p>
+      </a>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { requirePageAuth } from '@/scripts/auth';
+  await requirePageAuth(['guru']);
+</script>

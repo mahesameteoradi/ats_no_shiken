@@ -1,0 +1,60 @@
+project_id = "ats-no-shiken"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[auth]
+enabled = true
+enable_signup = false
+
+[functions.auth-login]
+verify_jwt = false
+
+[functions.auth-ganti-pin]
+verify_jwt = false
+
+[functions.auth-sesi]
+verify_jwt = false
+
+[functions.admin-kelola]
+verify_jwt = false
+
+[functions.guru-soal]
+verify_jwt = false
+
+[functions.media-url]
+verify_jwt = false
+
+[functions.guru-ujian]
+verify_jwt = false
+
+[functions.siswa-ujian]
+verify_jwt = false
+
+[functions.ujian-mulai]
+verify_jwt = false
+
+[functions.ujian-simpan]
+verify_jwt = false
+
+[functions.ujian-selesai]
+verify_jwt = false
+
+[functions.ujian-keluar]
+verify_jwt = false
+
+[functions.guru-buka-ulang]
+verify_jwt = false
+
+[functions.admin-ujian]
+verify_jwt = false
+
+[functions.ujian-hasil]
+verify_jwt = false
+
+[functions.rekap-nilai]
+verify_jwt = false

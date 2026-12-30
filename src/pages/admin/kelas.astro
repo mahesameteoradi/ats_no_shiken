@@ -1,0 +1,251 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+<BaseLayout title="Kelola Kelas — Admin">
+  <div class="container">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h1 class="page-title">Kelola Kelas <span class="jp-sub">クラス管理</span></h1>
+        <p class="page-subtitle" style="margin-bottom:0;">Atur kelas dan guru pengampu (sensei).</p>
+      </div>
+      <a href="/admin" class="btn btn-outline">Kembali ke Panel</a>
+    </div>
+
+    <div id="kelas-alert" class="alert hidden" role="alert"></div>
+
+    <div class="card">
+      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Tambah Kelas</h2>
+      <form id="create-kelas-form" class="grid-2">
+        <div class="field">
+          <label for="kelas_nama">Nama Kelas</label>
+          <input id="kelas_nama" class="input" required placeholder="Contoh: N4-Pagi-A" />
+        </div>
+        <div class="field">
+          <label for="kelas_ket">Keterangan</label>
+          <input id="kelas_ket" class="input" placeholder="Opsional" />
+        </div>
+        <div class="field">
+          <label for="kelas_guru">Guru Pengampu (boleh dikosongkan dulu)</label>
+          <select id="kelas_guru" class="select">
+            <option value="">-- Belum Ada Guru --</option>
+          </select>
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">Simpan Kelas</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 0.85rem;font-size:1.05rem;">Daftar Kelas</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama Kelas</th>
+              <th>Keterangan</th>
+              <th>Guru Pengampu</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="kelas-tbody">
+            <tr><td colspan="5" class="muted">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit / Tetapkan Guru Kelas -->
+  <div id="edit-kelas-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-kelas-title">
+    <div class="modal-panel" style="max-width:460px;">
+      <h2 class="card-title" id="edit-kelas-title" style="margin-bottom:0.85rem;">Ubah Kelas & Tetapkan Guru</h2>
+      <form id="edit-kelas-form" class="form-grid">
+        <input type="hidden" id="ek_id" />
+        <input type="hidden" id="ek_aktif" />
+        <div class="field">
+          <label for="ek_nama">Nama Kelas</label>
+          <input id="ek_nama" class="input" required />
+        </div>
+        <div class="field">
+          <label for="ek_ket">Keterangan</label>
+          <input id="ek_ket" class="input" />
+        </div>
+        <div class="field">
+          <label for="ek_guru">Guru Pengampu</label>
+          <select id="ek_guru" class="select">
+            <option value="">-- Belum Ada Guru --</option>
+          </select>
+        </div>
+        <div class="row-between">
+          <button type="button" id="btn-ek-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { callFunction } from '@/scripts/api';
+  import { requirePageAuth } from '@/scripts/auth';
+  import { hideAlert, showAlert } from '@/scripts/ui-utils';
+
+  interface KelasRow { id: string; nama: string; keterangan: string; guru_id: string | null; aktif: boolean; }
+  interface AkunRow { id: string; login_id: string; nama: string; peran: string; }
+
+  const user = await requirePageAuth(['admin']);
+  if (user) {
+    const alertEl = document.getElementById('kelas-alert');
+    const tbody = document.getElementById('kelas-tbody')!;
+    const guruSelect = document.getElementById('kelas_guru') as HTMLSelectElement;
+    const ekModal = document.getElementById('edit-kelas-modal')!;
+    const ekForm = document.getElementById('edit-kelas-form') as HTMLFormElement;
+    const ekId = document.getElementById('ek_id') as HTMLInputElement;
+    const ekAktif = document.getElementById('ek_aktif') as HTMLInputElement;
+    const ekNama = document.getElementById('ek_nama') as HTMLInputElement;
+    const ekKet = document.getElementById('ek_ket') as HTMLInputElement;
+    const ekGuru = document.getElementById('ek_guru') as HTMLSelectElement;
+
+    async function loadData() {
+      const res = await callFunction<{ kelas: KelasRow[]; akun: AkunRow[] }>('admin-kelola', {
+        action: 'list_data',
+      });
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal memuat data.');
+        return;
+      }
+
+      const gurus = (res.data.akun ?? []).filter((a) => a.peran === 'guru');
+      const guruMap = new Map(gurus.map((g) => [g.id, `${g.nama} (${g.login_id})`]));
+
+      guruSelect.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
+      ekGuru.innerHTML = '<option value="">-- Belum Ada Guru --</option>';
+      for (const g of gurus) {
+        const opt = document.createElement('option');
+        opt.value = g.id;
+        opt.textContent = `${g.nama} (${g.login_id})`;
+        guruSelect.appendChild(opt);
+        ekGuru.appendChild(opt.cloneNode(true));
+      }
+
+      tbody.innerHTML = '';
+      const kelasList = res.data.kelas ?? [];
+      if (kelasList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Belum ada kelas.</td></tr>';
+        return;
+      }
+
+      for (const k of kelasList) {
+        const tr = document.createElement('tr');
+        const tdNama = document.createElement('td');
+        tdNama.textContent = k.nama;
+        const tdKet = document.createElement('td');
+        tdKet.textContent = k.keterangan || '-';
+        const tdGuru = document.createElement('td');
+        tdGuru.textContent = k.guru_id ? (guruMap.get(k.guru_id) ?? '-') : '-';
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = k.aktif ? 'badge badge-ok' : 'badge badge-danger';
+        badge.textContent = k.aktif ? 'Aktif' : 'Nonaktif';
+        tdStatus.appendChild(badge);
+
+        const tdAksi = document.createElement('td');
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'row';
+
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'btn btn-outline btn-sm';
+        btnEdit.textContent = 'Edit / Tetapkan Guru';
+        btnEdit.addEventListener('click', () => {
+          ekId.value = k.id;
+          ekAktif.value = String(k.aktif);
+          ekNama.value = k.nama;
+          ekKet.value = k.keterangan || '';
+          ekGuru.value = k.guru_id || '';
+          ekModal.classList.remove('hidden');
+        });
+
+        const btnToggle = document.createElement('button');
+        btnToggle.type = 'button';
+        btnToggle.className = 'btn btn-outline btn-sm';
+        btnToggle.textContent = k.aktif ? 'Nonaktifkan' : 'Aktifkan';
+        btnToggle.addEventListener('click', async () => {
+          hideAlert(alertEl);
+          const r = await callFunction('admin-kelola', {
+            action: 'update_kelas',
+            id: k.id,
+            nama: k.nama,
+            keterangan: k.keterangan,
+            guru_id: k.guru_id,
+            aktif: !k.aktif,
+          });
+          if (!r.ok) {
+            showAlert(alertEl, r.data.error ?? 'Gagal mengubah status kelas.');
+            return;
+          }
+          await loadData();
+        });
+        rowDiv.append(btnEdit, btnToggle);
+        tdAksi.appendChild(rowDiv);
+
+        tr.append(tdNama, tdKet, tdGuru, tdStatus, tdAksi);
+        tbody.appendChild(tr);
+      }
+    }
+
+    document.getElementById('btn-ek-cancel')!.addEventListener('click', () => {
+      ekModal.classList.add('hidden');
+    });
+
+    ekForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const r = await callFunction('admin-kelola', {
+        action: 'update_kelas',
+        id: ekId.value,
+        nama: ekNama.value.trim(),
+        keterangan: ekKet.value.trim(),
+        guru_id: ekGuru.value || null,
+        aktif: ekAktif.value === 'true',
+      });
+      if (!r.ok) {
+        showAlert(alertEl, r.data.error ?? 'Gagal memperbarui kelas.');
+        return;
+      }
+      ekModal.classList.add('hidden');
+      showAlert(alertEl, 'Kelas berhasil diperbarui.', 'success');
+      await loadData();
+    });
+
+    const form = document.getElementById('create-kelas-form') as HTMLFormElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const nama = (document.getElementById('kelas_nama') as HTMLInputElement).value.trim();
+      const keterangan = (document.getElementById('kelas_ket') as HTMLInputElement).value.trim();
+      const guruId = guruSelect.value || null;
+
+      const res = await callFunction('admin-kelola', {
+        action: 'create_kelas',
+        nama,
+        keterangan,
+        guru_id: guruId,
+      });
+
+      if (!res.ok) {
+        showAlert(alertEl, res.data.error ?? 'Gagal membuat kelas.');
+        return;
+      }
+
+      form.reset();
+      showAlert(alertEl, 'Kelas berhasil ditambahkan.', 'success');
+      await loadData();
+    });
+
+    await loadData();
+  }
+</script>
