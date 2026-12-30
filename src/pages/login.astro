@@ -42,12 +42,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         </div>
       </section>
 
-      <!-- Bilah Kanan (Putih Bersih, Rata Kanan): Form Login -->
+      <!-- Bilah Kanan (Putih Bersih): Form Login -->
       <section class="login-pane-right" aria-label="Form Masuk Akun">
         <div class="login-right-head">
-          <div class="row" style="justify-content:flex-end;margin-bottom:0.5rem;">
-            <img src="/motifs/sakura.svg" alt="" width="34" height="34" aria-hidden="true" />
-          </div>
+          <span class="login-badge">JFT-Basic・JLPT CBT</span>
           <h1 class="page-title">Masuk Akun <span class="jp-sub">ログイン</span></h1>
           <p class="page-subtitle" style="margin-bottom:0;">Gunakan ID dan PIN 6 angka dari admin.</p>
         </div>
@@ -84,11 +82,9 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
             />
           </div>
 
-          <div class="row" style="justify-content:flex-end;margin-top:0.25rem;">
-            <button type="submit" id="login-btn" class="btn btn-primary" style="min-width:150px;">
-              Masuk
-            </button>
-          </div>
+          <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%;margin-top:0.35rem;">
+            Masuk
+          </button>
         </form>
       </section>
     </div>
