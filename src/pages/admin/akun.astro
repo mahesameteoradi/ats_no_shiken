@@ -98,6 +98,10 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         <input type="hidden" id="ea_id" />
         <input type="hidden" id="ea_aktif" />
         <div class="field">
+          <label for="ea_login_id">ID Pengguna (Login)</label>
+          <input id="ea_login_id" class="input" required />
+        </div>
+        <div class="field">
           <label for="ea_nama">Nama Lengkap</label>
           <input id="ea_nama" class="input" required />
         </div>
@@ -176,6 +180,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     const eaForm = document.getElementById('edit-akun-form') as HTMLFormElement;
     const eaId = document.getElementById('ea_id') as HTMLInputElement;
     const eaAktif = document.getElementById('ea_aktif') as HTMLInputElement;
+    const eaLoginId = document.getElementById('ea_login_id') as HTMLInputElement;
     const eaNama = document.getElementById('ea_nama') as HTMLInputElement;
     const eaPeran = document.getElementById('ea_peran') as HTMLSelectElement;
     const eaKelas = document.getElementById('ea_kelas_id') as HTMLSelectElement;
@@ -306,6 +311,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
         btnEdit.addEventListener('click', () => {
           eaId.value = a.id;
           eaAktif.value = String(a.aktif);
+          eaLoginId.value = a.login_id;
           eaNama.value = a.nama;
           eaPeran.value = a.peran;
           eaKelas.value = a.kelas_id || '';
@@ -394,6 +400,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       const r = await callFunction('admin-kelola', {
         action: 'update_akun',
         id: eaId.value,
+        login_id: eaLoginId.value.trim(),
         nama: eaNama.value.trim(),
         peran: eaPeran.value,
         kelas_id: eaPeran.value === 'siswa' ? (eaKelas.value || null) : null,

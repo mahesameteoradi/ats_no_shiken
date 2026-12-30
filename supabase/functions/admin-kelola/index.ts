@@ -174,18 +174,53 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: 'Tidak dapat menonaktifkan akun sendiri.' }, 400);
       }
 
+      const { data: existing, error: exErr } = await admin
+        .from('pengguna')
+        .select('id, auth_user_id, login_id')
+        .eq('id', id)
+        .single();
+      if (exErr || !existing) {
+        return jsonResponse({ error: 'Akun tidak ditemukan.' }, 404);
+      }
+
+      let loginId = existing.login_id;
+      if (body?.login_id !== undefined) {
+        if (!isValidLoginId(body.login_id)) {
+          return jsonResponse({ error: 'Login ID harus 3-32 karakter (huruf, angka, ., _, -).' }, 400);
+        }
+        loginId = String(body.login_id).trim().toLowerCase();
+      }
+
+      if (loginId !== existing.login_id) {
+        const { error: authUpdErr } = await admin.auth.admin.updateUserById(existing.auth_user_id, {
+          email: internalEmail(loginId),
+          email_confirm: true,
+        });
+        if (authUpdErr) {
+          return jsonResponse({ error: authUpdErr.message ?? 'ID Pengguna sudah digunakan.' }, 400);
+        }
+      }
+
       const { data, error } = await admin
         .from('pengguna')
-        .update({ nama, peran, kelas_id: kelasId, aktif })
+        .update({ login_id: loginId, nama, peran, kelas_id: kelasId, aktif })
         .eq('id', id)
         .select('id, login_id, nama, peran, kelas_id, aktif, wajib_ganti_pin')
         .single();
-      if (error) return jsonResponse({ error: error.message }, 400);
+      if (error) {
+        if (loginId !== existing.login_id) {
+          await admin.auth.admin.updateUserById(existing.auth_user_id, {
+            email: internalEmail(existing.login_id),
+            email_confirm: true,
+          });
+        }
+        return jsonResponse({ error: error.message }, 400);
+      }
 
       await admin.from('cbt_log').insert({
         pelaku_id: adminUser.id,
         aksi: 'admin_ubah_akun',
-        detail: { target_id: id, peran, aktif },
+        detail: { target_id: id, login_id: loginId, peran, aktif },
       });
 
       return jsonResponse({ akun: data });
